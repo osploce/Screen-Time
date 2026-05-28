@@ -1,20 +1,22 @@
-# [Project name]
+# Ekransko Vrijeme
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Aplikacija za upravljanje vremenom na mobitelu za djecu — roditelji nagrađuju ili kažnjavaju djecu minutama ekranskog vremena.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/api-server run dev` — pokretanje API servera (port 8080)
+- `pnpm --filter @workspace/screen-time run dev` — pokretanje frontenda (port 21190)
+- `pnpm run typecheck` — provjera tipova za sve pakete
+- `pnpm run build` — typecheck + build
+- `pnpm --filter @workspace/api-spec run codegen` — regeneracija API hookova i Zod shema
+- `pnpm --filter @workspace/db run push` — primjena promjena sheme na DB (samo dev)
 - Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
+- Frontend: React + Vite + Tailwind CSS + shadcn/ui (artifact: `screen-time`, path: `/`)
+- API: Express 5 (artifact: `api-server`, path: `/api`)
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
@@ -22,23 +24,37 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- OpenAPI spec: `lib/api-spec/openapi.yaml`
+- DB schema: `lib/db/src/schema/` (children.ts, tasks.ts, entries.ts)
+- API routes: `artifacts/api-server/src/routes/` (children.ts, tasks.ts, entries.ts, summary.ts)
+- Frontend pages: `artifacts/screen-time/src/pages/`
+- Generated hooks: `lib/api-client-react/src/generated/`
+- Generated Zod schemas: `lib/api-zod/src/generated/`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Contract-first API: OpenAPI spec gates codegen which gates the frontend
+- Entries store the actual minutes at write time (copied from the task), so changing a task later doesn't retroactively affect history
+- Summary endpoint aggregates all balances server-side for dashboard efficiency
+- `@tanstack/react-query` is deduplicated in Vite config to prevent duplicate instance error (the api-client-react lib also depends on it)
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Roditelji postavljaju zadatke (nagrade) i kazne s brojem minuta
+- Kliknuti na nagradu/kaznu za dijete odmah mijenja saldo
+- Svako dijete ima vlastiti saldo i povijest promjena
+- Sve promjena vidljive u History logu s filtrom po djetetu
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- App name: "Ekransko Vrijeme" (Croatian)
+- UI language: English (variable content in Croatian)
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `History` is a global browser API — never use it as an unimported JSX element (import it from lucide-react)
+- After schema changes, run `pnpm run typecheck:libs` before `pnpm --filter @workspace/api-server run typecheck`
+- `pnpm --filter @workspace/db run push` must be run before starting the server after schema changes
 
 ## Pointers
 

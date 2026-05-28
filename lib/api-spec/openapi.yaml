@@ -1,22 +1,29 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Screen time management API for families
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: children
+    description: Child profiles
+  - name: tasks
+    description: Task and penalty rules
+  - name: entries
+    description: Time entries (earned/lost)
+  - name: summary
+    description: Dashboard summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +31,283 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /children:
+    get:
+      operationId: listChildren
+      tags: [children]
+      summary: List all children
+      responses:
+        "200":
+          description: List of children
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Child"
+    post:
+      operationId: createChild
+      tags: [children]
+      summary: Create a child profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+
+  /children/{id}:
+    get:
+      operationId: getChild
+      tags: [children]
+      summary: Get a child by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Child found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateChild
+      tags: [children]
+      summary: Update a child profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+    delete:
+      operationId: deleteChild
+      tags: [children]
+      summary: Delete a child profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /children/{id}/balance:
+    get:
+      operationId: getChildBalance
+      tags: [children]
+      summary: Get current screen time balance for a child
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Balance info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildBalance"
+
+  /children/{id}/entries:
+    get:
+      operationId: listChildEntries
+      tags: [children]
+      summary: Get time entry history for a child
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List all tasks and penalties
+      responses:
+        "200":
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a task or penalty rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get a task by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update a task or penalty
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      summary: Delete a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /entries:
+    get:
+      operationId: listEntries
+      tags: [entries]
+      summary: List all time entries
+      responses:
+        "200":
+          description: List of entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+    post:
+      operationId: createEntry
+      tags: [entries]
+      summary: Apply a task to a child (earn or lose time)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+
+  /entries/{id}:
+    delete:
+      operationId: deleteEntry
+      tags: [entries]
+      summary: Delete a time entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /summary:
+    get:
+      operationId: getSummary
+      tags: [summary]
+      summary: Dashboard summary with totals and recent activity
+      responses:
+        "200":
+          description: Summary data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +318,165 @@ components:
       required:
         - status
 
+    Child:
+      type: object
+      required: [id, name, avatar, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        avatar:
+          type: string
+          description: Emoji or color identifier for the child's avatar
+        createdAt:
+          type: string
+          format: date-time
+
+    ChildInput:
+      type: object
+      required: [name, avatar]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        avatar:
+          type: string
+
+    ChildUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        avatar:
+          type: string
+
+    ChildBalance:
+      type: object
+      required: [childId, totalMinutes, earnedMinutes, lostMinutes, entryCount]
+      properties:
+        childId:
+          type: integer
+        totalMinutes:
+          type: integer
+          description: Net screen time balance in minutes
+        earnedMinutes:
+          type: integer
+          description: Total minutes earned
+        lostMinutes:
+          type: integer
+          description: Total minutes lost (absolute value)
+        entryCount:
+          type: integer
+
+    Task:
+      type: object
+      required: [id, name, minutes, category, isActive, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        minutes:
+          type: integer
+          description: Positive = earn time, negative = lose time
+        category:
+          type: string
+          enum: [reward, penalty]
+        icon:
+          type: ["string", "null"]
+          description: Emoji icon for the task
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    TaskInput:
+      type: object
+      required: [name, minutes, category]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        minutes:
+          type: integer
+        category:
+          type: string
+          enum: [reward, penalty]
+        icon:
+          type: string
+
+    TaskUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        minutes:
+          type: integer
+        category:
+          type: string
+          enum: [reward, penalty]
+        icon:
+          type: string
+        isActive:
+          type: boolean
+
+    Entry:
+      type: object
+      required: [id, childId, childName, taskId, taskName, minutes, createdAt]
+      properties:
+        id:
+          type: integer
+        childId:
+          type: integer
+        childName:
+          type: string
+        taskId:
+          type: integer
+        taskName:
+          type: string
+        minutes:
+          type: integer
+          description: Positive = earned, negative = lost
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    EntryInput:
+      type: object
+      required: [childId, taskId]
+      properties:
+        childId:
+          type: integer
+        taskId:
+          type: integer
+        note:
+          type: string
+
+    Summary:
+      type: object
+      required: [totalChildren, totalTasks, recentEntries, childrenBalances]
+      properties:
+        totalChildren:
+          type: integer
+        totalTasks:
+          type: integer
+        recentEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        childrenBalances:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChildBalance"

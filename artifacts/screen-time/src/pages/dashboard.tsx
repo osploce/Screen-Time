@@ -166,7 +166,7 @@ export default function Dashboard() {
       {/* Header & Child Selector */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <h1 className="text-4xl md:text-5xl font-display font-extrabold tracking-tight text-foreground mb-2">Dashboard</h1>
+          <h1 className="text-4xl md:text-5xl font-display font-extrabold tracking-tight text-foreground mb-2">Nadzorna ploča</h1>
           <p className="text-muted-foreground text-lg">Tko danas zarađuje vrijeme?</p>
         </div>
 
@@ -383,7 +383,7 @@ export default function Dashboard() {
                 <Input
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="npr. super se potrudila!"
+                  placeholder="npr. zaslužio nagradu"
                   className="h-11 rounded-xl"
                 />
               </div>

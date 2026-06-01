@@ -13,7 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { History, Filter, Trash2, Calendar, BarChart2, ChevronLeft, ChevronRight, Pencil, Table2, CalendarDays, CalendarRange } from "lucide-react";
+import { History, Filter, Trash2, Calendar, BarChart2, ChevronLeft, ChevronRight, Pencil, Table2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import {
   startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   addDays, addMonths, subMonths, isSameMonth, isSameDay, format,
@@ -83,31 +83,21 @@ export default function HistoryLog() {
     [entries, filterChildId]
   );
 
-  // Chart data — separate earned vs lost per period
+  // Chart data — grouped by task name
   const chartData = useMemo(() => {
-    const map: Record<string, { label: string; Zarada: number; Kazna: number }> = {};
+    const map: Record<string, { task: string; ukupno: number; puta: number; isPositive: boolean }> = {};
     for (const entry of filteredEntries) {
-      const d = new Date(entry.createdAt);
-      let key: string;
-      let label: string;
-      if (groupBy === "year") {
-        key = String(d.getFullYear());
-        label = `${d.getFullYear()}.`;
-      } else if (groupBy === "month") {
-        key = format(d, "yyyy-MM");
-        label = `${MONTHS_HR[d.getMonth()]} ${d.getFullYear()}.`;
-      } else {
-        key = format(d, "yyyy-MM-dd");
-        label = format(d, "d.M.", { locale: hr });
+      if (!map[entry.taskName]) {
+        map[entry.taskName] = { task: entry.taskName, ukupno: 0, puta: 0, isPositive: entry.minutes > 0 };
       }
-      if (!map[key]) map[key] = { label, Zarada: 0, Kazna: 0 };
-      if (entry.minutes > 0) map[key].Zarada += entry.minutes;
-      else map[key].Kazna += Math.abs(entry.minutes);
+      map[entry.taskName].ukupno += Math.abs(entry.minutes);
+      map[entry.taskName].puta += 1;
     }
-    return Object.entries(map)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, v]) => v);
-  }, [filteredEntries, groupBy]);
+    return Object.values(map).sort((a, b) => {
+      if (a.isPositive !== b.isPositive) return b.isPositive ? 1 : -1;
+      return b.ukupno - a.ukupno;
+    });
+  }, [filteredEntries]);
 
   // Calendar: entries by date string
   const entriesByDate = useMemo(() => {
@@ -228,23 +218,6 @@ export default function HistoryLog() {
           ))}
         </div>
 
-        {/* Group by — only for chart */}
-        {viewMode === "chart" && (
-          <div className="flex items-center gap-1 bg-muted rounded-xl p-1">
-            {([
-              ["day", CalendarDays, "Dan"],
-              ["month", Calendar, "Mjesec"],
-              ["year", CalendarRange, "Godina"],
-            ] as const).map(([g, Icon, label]) => (
-              <Button key={g} variant={groupBy === g ? "default" : "ghost"} size="sm"
-                className="rounded-lg font-bold gap-1.5 h-8"
-                onClick={() => setGroupBy(g as GroupBy)}>
-                <Icon className="w-4 h-4" />
-                <span className="hidden sm:inline">{label}</span>
-              </Button>
-            ))}
-          </div>
-        )}
 
         {filteredEntries.length > 0 && (
           <span className="text-sm text-muted-foreground ml-auto">{filteredEntries.length} zapisa</span>
@@ -428,23 +401,47 @@ export default function HistoryLog() {
                   </div>
                 ) : (
                   <>
-                    <h3 className="font-display font-bold text-lg mb-6">
-                      Zarada i kazne po {groupBy === "day" ? "danu" : groupBy === "month" ? "mjesecu" : "godini"}
-                    </h3>
-                    <ResponsiveContainer width="100%" height={320}>
-                      <BarChart data={chartData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="label" tick={{ fontSize: 11, fontWeight: 600, fill: "hsl(var(--muted-foreground))" }} />
-                        <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v) => `${v} min`} />
+                    <h3 className="font-display font-bold text-lg mb-6">Minute po zadatku</h3>
+                    <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 48)}>
+                      <BarChart
+                        data={chartData}
+                        layout="vertical"
+                        margin={{ top: 5, right: 60, left: 8, bottom: 5 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                        <XAxis
+                          type="number"
+                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                          tickFormatter={(v) => `${v} min`}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="task"
+                          width={130}
+                          tick={{ fontSize: 12, fontWeight: 600, fill: "hsl(var(--foreground))" }}
+                        />
                         <Tooltip
                           contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
-                          formatter={(v: number, name: string) => [`+${v} min`, name === "Zarada" ? "Zarada" : "Kazna"]}
+                          formatter={(v: number, _: string, props: { payload?: { puta?: number; isPositive?: boolean } }) => [
+                            `${props.payload?.isPositive ? "+" : "-"}${v} min (${props.payload?.puta ?? 0}×)`,
+                            "Ukupno",
+                          ]}
                         />
-                        <Legend formatter={(value) => <span style={{ fontWeight: 700, fontSize: 13 }}>{value}</span>} />
-                        <Bar dataKey="Zarada" fill="hsl(var(--secondary))" fillOpacity={0.85} radius={[6, 6, 0, 0]} />
-                        <Bar dataKey="Kazna" fill="hsl(var(--destructive))" fillOpacity={0.85} radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="ukupno" radius={[0, 6, 6, 0]}>
+                          {chartData.map((entry, i) => (
+                            <Cell
+                              key={i}
+                              fill={entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))"}
+                              fillOpacity={0.85}
+                            />
+                          ))}
+                        </Bar>
                       </BarChart>
                     </ResponsiveContainer>
+                    <div className="flex gap-4 mt-4 justify-center text-sm">
+                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-secondary" /><span className="text-muted-foreground">Nagrade (zarada)</span></div>
+                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-destructive" /><span className="text-muted-foreground">Kazne (oduzeto)</span></div>
+                    </div>
                   </>
                 )}
               </CardContent>
@@ -491,7 +488,7 @@ export default function HistoryLog() {
               <div className="space-y-2">
                 <Label className="font-bold text-base">Bilješka (opcionalno)</Label>
                 <Input value={editNote} onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="npr. super se potrudila!" className="h-11 rounded-xl" />
+                  placeholder="npr. zaslužio nagradu" className="h-11 rounded-xl" />
               </div>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>Odustani</Button>

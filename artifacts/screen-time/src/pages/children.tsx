@@ -132,7 +132,7 @@ export default function ChildrenManager() {
                     <FormItem>
                       <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
                       <FormControl>
-                        <Input placeholder="npr. Emma" className="h-12 text-lg rounded-xl" {...field} />
+                        <Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Upload, Search } from "lucide-react";
+import { Upload, Search, Link, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,9 +13,9 @@ const EMOJI_CATEGORIES: Record<string, string[]> = {
   ],
   "Kućanski": [
     "🏠", "🧹", "🧺", "🧽", "🛁", "🪣", "🪴", "🌿",
-    "🍽", "🥘", "🧹", "🛏", "🗑", "🪥", "🧴", "🧼",
-    "🐕", "🐈", "🌱", "💧", "🪟", "♻", "🔧", "🔑",
-    "🛒", "🧆", "🥗", "🥕", "🍳", "🥦", "🌮", "🍜",
+    "🍽", "🥘", "🛏", "🗑", "🪥", "🧴", "🧼", "💧",
+    "🐕", "🐈", "🌱", "🪟", "♻", "🔧", "🔑", "🛒",
+    "🧆", "🥗", "🥕", "🍳", "🥦", "🌮", "🍜", "🫙",
   ],
   "Škola": [
     "📚", "📖", "✏", "📝", "📐", "📏", "🎒", "🖊",
@@ -25,15 +25,15 @@ const EMOJI_CATEGORIES: Record<string, string[]> = {
   ],
   "Sport": [
     "⚽", "🏀", "🎾", "🏊", "🚴", "🤸", "🏋", "🎯",
-    "🎳", "🏓", "🥊", "🎿", "🏄", "🧗", "🤾", "🏇",
-    "🛹", "🤿", "🥋", "🎭", "💃", "🕺", "🏈", "⛸",
-    "🎣", "🏌", "🤺", "🥅", "🎽", "🏅", "🥈", "🥉",
+    "🎳", "🏓", "🥊", "🎿", "🏄", "🧗", "🥋", "🎭",
+    "💃", "🕺", "🏈", "⛸", "🎣", "🏌", "🥅", "🎽",
+    "🏅", "🥈", "🥉", "🛹", "🤿", "🛼", "🧘", "🏇",
   ],
   "Kazne": [
     "😤", "😠", "😡", "🚫", "⛔", "🛑", "❌", "⚠",
     "🔇", "📵", "🚷", "🙅", "🤦", "😒", "😔", "😞",
     "💢", "🌩", "😿", "🙁", "😦", "😧", "🙈", "🙉",
-    "😤", "🥴", "😵", "😓", "😟", "🌧", "☁", "🌪",
+    "🥴", "😵", "😓", "😟", "🌧", "☁", "🌪", "🌫",
   ],
 };
 
@@ -45,6 +45,8 @@ interface EmojiPickerProps {
 export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
+  const [urlInput, setUrlInput] = useState("");
+  const [urlError, setUrlError] = useState(false);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -52,6 +54,17 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
     const reader = new FileReader();
     reader.onloadend = () => onChange(reader.result as string);
     reader.readAsDataURL(file);
+  };
+
+  const handleUrlApply = () => {
+    const url = urlInput.trim();
+    if (!url) return;
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      setUrlError(true);
+      return;
+    }
+    setUrlError(false);
+    onChange(url);
   };
 
   const allEntries = Object.entries(EMOJI_CATEGORIES);
@@ -146,24 +159,51 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
             </TabsContent>
           ))}
 
-          <TabsContent value="upload" className="mt-2">
+          <TabsContent value="upload" className="mt-2 space-y-3">
+            {/* Galerija */}
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
             <Button
               type="button"
               variant="outline"
-              className="w-full h-20 rounded-2xl border-dashed border-2 flex flex-col gap-1 hover:border-primary hover:bg-primary/5"
+              className="w-full h-16 rounded-2xl border-dashed border-2 flex items-center gap-3 px-4 hover:border-primary hover:bg-primary/5"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload className="w-5 h-5 text-muted-foreground" />
-              <span className="font-bold text-sm">Odaberi sliku</span>
+              <Upload className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+              <div className="text-left">
+                <p className="font-bold text-sm">Slika iz galerije</p>
+                <p className="text-xs text-muted-foreground">JPG, PNG, WEBP s uređaja</p>
+              </div>
             </Button>
+
+            {/* URL s interneta */}
+            <div className="space-y-2">
+              <p className="text-sm font-bold flex items-center gap-2">
+                <Link className="w-4 h-4 text-muted-foreground" />
+                Slika s interneta
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={urlInput}
+                  onChange={(e) => { setUrlInput(e.target.value); setUrlError(false); }}
+                  onKeyDown={(e) => e.key === "Enter" && handleUrlApply()}
+                  placeholder="https://primjer.com/slika.png"
+                  className={`h-10 rounded-xl flex-1 text-sm ${urlError ? "border-destructive" : ""}`}
+                />
+                <Button type="button" size="sm" className="h-10 px-3 rounded-xl" onClick={handleUrlApply}>
+                  <Check className="w-4 h-4" />
+                </Button>
+              </div>
+              {urlError && <p className="text-xs text-destructive">URL mora počinjati s https://</p>}
+            </div>
+
+            {/* Pregled odabrane slike */}
             {isImage && (
-              <div className="flex items-center gap-3 p-3 bg-muted rounded-xl mt-3">
+              <div className="flex items-center gap-3 p-3 bg-muted rounded-xl">
                 <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0">
-                  <img src={value} alt="icon" className="w-full h-full object-cover" />
+                  <img src={value} alt="icon" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
                 </div>
                 <p className="font-bold text-sm flex-1">Prilagođena slika</p>
-                <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(""); setUrlInput(""); }}>
                   Ukloni
                 </Button>
               </div>

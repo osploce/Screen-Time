@@ -168,9 +168,7 @@ export default function ChildrenManager() {
 
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-3xl" />
-          ))}
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}
         </div>
       ) : children?.length === 0 ? (
         <Card className="border-dashed">
@@ -182,36 +180,21 @@ export default function ChildrenManager() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {children?.map((child) => (
-            <Card
-              key={child.id}
-              className="rounded-3xl border-2 hover:border-border/80 transition-colors shadow-sm overflow-hidden"
-            >
+            <Card key={child.id} className="rounded-3xl border-2 hover:border-border/80 transition-colors shadow-sm overflow-hidden">
               <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-4">
                     <AvatarDisplay avatar={child.avatar} name={child.name} size="lg" />
                     <div>
-                      <h3 className="text-2xl font-display font-bold text-foreground leading-none">
-                        {child.name}
-                      </h3>
+                      <h3 className="text-2xl font-display font-bold text-foreground leading-none">{child.name}</h3>
                       <p className="text-sm text-muted-foreground mt-1">Aktivan profil</p>
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-primary rounded-xl"
-                      onClick={() => openEdit(child)}
-                    >
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary rounded-xl" onClick={() => openEdit(child)}>
                       <Pencil className="w-4 h-4" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-xl"
-                      onClick={() => setDeleteTarget({ id: child.id, name: child.name })}
-                    >
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-xl" onClick={() => setDeleteTarget({ id: child.id, name: child.name })}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
@@ -226,7 +209,7 @@ export default function ChildrenManager() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Izbriši profil?"
-        description={`Sigurno želiš izbrisati profil za ${deleteTarget?.name}? Ovo će obrisati i svu povijest i saldo.`}
+        description={`Sigurno želiš izbrisati profil za ${deleteTarget?.name}? Ovo će obrisati sve podatke i povijest ovog djeteta.`}
         onConfirm={handleDeleteConfirm}
       />
     </div>

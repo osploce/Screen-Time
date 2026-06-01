@@ -119,6 +119,12 @@ export interface EntryInput {
   note?: string;
 }
 
+export interface EntryUpdate {
+  taskId?: number;
+  /** @nullable */
+  note?: string | null;
+}
+
 export interface Summary {
   totalChildren: number;
   totalTasks: number;

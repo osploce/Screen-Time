@@ -26,6 +26,7 @@ import type {
   ChildUpdate,
   Entry,
   EntryInput,
+  EntryUpdate,
   HealthStatus,
   Summary,
   Task,
@@ -1156,6 +1157,78 @@ export const useCreateEntry = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateEntryMutationOptions(options));
+    }
+
+export const getUpdateEntryUrl = (id: number,) => {
+
+
+
+
+  return `/api/entries/${id}`
+}
+
+/**
+ * @summary Update a time entry (note or task)
+ */
+export const updateEntry = async (id: number,
+    entryUpdate: EntryUpdate, options?: RequestInit): Promise<Entry> => {
+
+  return customFetch<Entry>(getUpdateEntryUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      entryUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateEntryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEntry>>, TError,{id: number;data: BodyType<EntryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEntry>>, TError,{id: number;data: BodyType<EntryUpdate>}, TContext> => {
+
+const mutationKey = ['updateEntry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEntry>>, {id: number;data: BodyType<EntryUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateEntry(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEntryMutationResult = NonNullable<Awaited<ReturnType<typeof updateEntry>>>
+    export type UpdateEntryMutationBody = BodyType<EntryUpdate>
+    export type UpdateEntryMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a time entry (note or task)
+ */
+export const useUpdateEntry = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEntry>>, TError,{id: number;data: BodyType<EntryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateEntry>>,
+        TError,
+        {id: number;data: BodyType<EntryUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateEntryMutationOptions(options));
     }
 
 export const getDeleteEntryUrl = (id: number,) => {

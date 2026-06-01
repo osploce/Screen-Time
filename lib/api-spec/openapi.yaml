@@ -281,6 +281,31 @@ paths:
                 $ref: "#/components/schemas/Entry"
 
   /entries/{id}:
+    patch:
+      operationId: updateEntry
+      tags: [entries]
+      summary: Update a time entry (note or task)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "404":
+          description: Not found
     delete:
       operationId: deleteEntry
       tags: [entries]
@@ -463,6 +488,14 @@ components:
           type: integer
         note:
           type: string
+
+    EntryUpdate:
+      type: object
+      properties:
+        taskId:
+          type: integer
+        note:
+          type: ["string", "null"]
 
     Summary:
       type: object

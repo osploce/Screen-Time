@@ -238,6 +238,30 @@ export const CreateEntryBody = zod.object({
 
 
 /**
+ * @summary Update a time entry (note or task)
+ */
+export const UpdateEntryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateEntryBody = zod.object({
+  "taskId": zod.number().optional(),
+  "note": zod.string().nullish()
+})
+
+export const UpdateEntryResponse = zod.object({
+  "id": zod.number(),
+  "childId": zod.number(),
+  "childName": zod.string(),
+  "taskId": zod.number(),
+  "taskName": zod.string(),
+  "minutes": zod.number().describe('Positive = earned, negative = lost'),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Delete a time entry
  */
 export const DeleteEntryParams = zod.object({

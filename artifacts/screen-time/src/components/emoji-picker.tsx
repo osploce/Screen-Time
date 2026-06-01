@@ -4,32 +4,36 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const EMOJI_CATEGORIES = {
+const EMOJI_CATEGORIES: Record<string, string[]> = {
   "Nagrade": [
-    "⭐", "🌟", "✨", "💫", "🏆", "🥇", "🎖️", "🎗️",
+    "⭐", "🌟", "✨", "💫", "🏆", "🥇", "🎖", "🎗",
     "🎉", "🎊", "🎁", "🎀", "🌈", "🦄", "🚀", "💎",
     "👑", "🍀", "🌺", "🌸", "🦋", "🐝", "🌻", "🍭",
     "🍦", "🍕", "🍩", "🎮", "📚", "🎨", "🎵", "⚽",
   ],
-  "Kućanski poslovi": [
+  "Kućanski": [
     "🏠", "🧹", "🧺", "🧽", "🛁", "🪣", "🪴", "🌿",
-    "🍽️", "🥘", "🧑‍🍳", "🧹", "🪟", "🛏️", "🪑", "🗑️",
-    "🐕", "🐈", "🌱", "💧", "🪥", "🧴", "🧼", "♻️",
+    "🍽", "🥘", "🧹", "🛏", "🗑", "🪥", "🧴", "🧼",
+    "🐕", "🐈", "🌱", "💧", "🪟", "♻", "🔧", "🔑",
+    "🛒", "🧆", "🥗", "🥕", "🍳", "🥦", "🌮", "🍜",
   ],
   "Škola": [
-    "📚", "📖", "✏️", "📝", "📐", "📏", "🎒", "🖊️",
-    "🔬", "🔭", "🧪", "🧫", "💡", "🖥️", "📓", "📒",
-    "🎓", "🏫", "🧠", "💭", "📊", "📈", "🗂️", "📌",
+    "📚", "📖", "✏", "📝", "📐", "📏", "🎒", "🖊",
+    "🔬", "🔭", "🧪", "💡", "🖥", "📓", "📒", "📌",
+    "🎓", "🏫", "🧠", "💭", "📊", "📈", "🗂", "📎",
+    "🖍", "📋", "📄", "🗃", "🗒", "📑", "🔍", "🧮",
   ],
-  "Sport i aktivnosti": [
-    "⚽", "🏀", "🎾", "🏊", "🚴", "🤸", "⛹️", "🏋️",
-    "🎯", "🎳", "🏓", "🥊", "🎿", "🏄", "🧗", "🤾",
-    "🏇", "⛷️", "🏂", "🤺", "🥋", "🎭", "💃", "🕺",
+  "Sport": [
+    "⚽", "🏀", "🎾", "🏊", "🚴", "🤸", "🏋", "🎯",
+    "🎳", "🏓", "🥊", "🎿", "🏄", "🧗", "🤾", "🏇",
+    "🛹", "🤿", "🥋", "🎭", "💃", "🕺", "🏈", "⛸",
+    "🎣", "🏌", "🤺", "🥅", "🎽", "🏅", "🥈", "🥉",
   ],
   "Kazne": [
-    "😤", "😠", "😡", "🚫", "⛔", "🛑", "❌", "⚠️",
+    "😤", "😠", "😡", "🚫", "⛔", "🛑", "❌", "⚠",
     "🔇", "📵", "🚷", "🙅", "🤦", "😒", "😔", "😞",
-    "💢", "🌩️", "⚡", "🌧️", "😿", "🙁", "😦", "😧",
+    "💢", "🌩", "😿", "🙁", "😦", "😧", "🙈", "🙉",
+    "😤", "🥴", "😵", "😓", "😟", "🌧", "☁", "🌪",
   ],
 };
 
@@ -46,23 +50,18 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onloadend = () => {
-      onChange(reader.result as string);
-    };
+    reader.onloadend = () => onChange(reader.result as string);
     reader.readAsDataURL(file);
   };
 
-  const allEmojis = Object.values(EMOJI_CATEGORIES).flat();
-  const filteredEmojis = search
-    ? allEmojis.filter((_e, i) => {
-        const allFlat = Object.entries(EMOJI_CATEGORIES).flatMap(([cat, emojis]) =>
-          emojis.map(e => ({ emoji: e, cat }))
-        );
-        return allFlat[i]?.cat.toLowerCase().includes(search.toLowerCase());
-      })
-    : null;
-
+  const allEntries = Object.entries(EMOJI_CATEGORIES);
   const isImage = value.startsWith("data:") || value.startsWith("http");
+
+  const searchResults = search
+    ? allEntries.flatMap(([cat, emojis]) =>
+        cat.toLowerCase().includes(search.toLowerCase()) ? emojis : []
+      )
+    : null;
 
   return (
     <div className="space-y-3">
@@ -72,7 +71,7 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
           {isImage ? (
             <img src={value} alt="icon" className="w-full h-full object-cover" />
           ) : (
-            value || "❓"
+            value || "—"
           )}
         </div>
         {value && (
@@ -87,41 +86,41 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
         <Input
           placeholder="Pretraži kategoriju..."
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={(e) => setSearch(e.target.value)}
           className="pl-9 h-10 rounded-xl"
         />
       </div>
 
-      {search ? (
-        <div className="border rounded-2xl p-3 max-h-48 overflow-y-auto">
-          <div className="grid grid-cols-8 gap-1">
-            {Object.entries(EMOJI_CATEGORIES).flatMap(([cat, emojis]) =>
-              emojis
-                .filter(() => cat.toLowerCase().includes(search.toLowerCase()))
-                .map(emoji => (
-                  <button
-                    key={`${cat}-${emoji}`}
-                    type="button"
-                    onClick={() => onChange(emoji)}
-                    className={`text-2xl p-1 rounded-lg transition-all hover:bg-muted text-center ${
-                      value === emoji ? "bg-primary/10 ring-2 ring-primary" : ""
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))
-            )}
-          </div>
+      {searchResults ? (
+        <div className="border rounded-2xl p-3 max-h-44 overflow-y-auto">
+          {searchResults.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Nema rezultata.</p>
+          ) : (
+            <div className="grid grid-cols-8 gap-1">
+              {searchResults.map((emoji, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onChange(emoji)}
+                  className={`text-2xl p-1 rounded-lg transition-all hover:bg-muted text-center leading-none ${
+                    value === emoji ? "bg-primary/10 ring-2 ring-primary" : ""
+                  }`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <Tabs defaultValue="Nagrade">
-          <TabsList className="w-full rounded-xl flex overflow-x-auto h-auto flex-wrap gap-1 bg-muted p-1">
-            {Object.keys(EMOJI_CATEGORIES).map(cat => (
-              <TabsTrigger key={cat} value={cat} className="rounded-lg text-xs flex-shrink-0">
+          <TabsList className="w-full rounded-xl h-auto grid grid-cols-3 gap-1 p-1">
+            {Object.keys(EMOJI_CATEGORIES).map((cat) => (
+              <TabsTrigger key={cat} value={cat} className="rounded-lg text-xs">
                 {cat}
               </TabsTrigger>
             ))}
-            <TabsTrigger value="upload" className="rounded-lg text-xs flex-shrink-0">
+            <TabsTrigger value="upload" className="rounded-lg text-xs col-start-3">
               Slika
             </TabsTrigger>
           </TabsList>
@@ -130,12 +129,12 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
             <TabsContent key={cat} value={cat} className="mt-2">
               <div className="border rounded-2xl p-3 max-h-44 overflow-y-auto">
                 <div className="grid grid-cols-8 gap-1">
-                  {emojis.map(emoji => (
+                  {emojis.map((emoji) => (
                     <button
                       key={emoji}
                       type="button"
                       onClick={() => onChange(emoji)}
-                      className={`text-2xl p-1 rounded-lg transition-all hover:bg-muted text-center ${
+                      className={`text-2xl p-1 rounded-lg transition-all hover:bg-muted text-center leading-none ${
                         value === emoji ? "bg-primary/10 ring-2 ring-primary" : ""
                       }`}
                     >
@@ -148,37 +147,27 @@ export function EmojiPicker({ value, onChange }: EmojiPickerProps) {
           ))}
 
           <TabsContent value="upload" className="mt-2">
-            <div className="space-y-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileUpload}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full h-20 rounded-2xl border-dashed border-2 flex flex-col gap-1 hover:border-primary hover:bg-primary/5"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-5 h-5 text-muted-foreground" />
-                <span className="font-bold text-sm">Odaberi sliku</span>
-                <span className="text-xs text-muted-foreground">ili URL slike</span>
-              </Button>
-
-              {isImage && (
-                <div className="flex items-center gap-3 p-3 bg-muted rounded-xl">
-                  <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0">
-                    <img src={value} alt="icon" className="w-full h-full object-cover" />
-                  </div>
-                  <p className="font-bold text-sm flex-1">Prilagođena slika</p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
-                    Ukloni
-                  </Button>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full h-20 rounded-2xl border-dashed border-2 flex flex-col gap-1 hover:border-primary hover:bg-primary/5"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="w-5 h-5 text-muted-foreground" />
+              <span className="font-bold text-sm">Odaberi sliku</span>
+            </Button>
+            {isImage && (
+              <div className="flex items-center gap-3 p-3 bg-muted rounded-xl mt-3">
+                <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0">
+                  <img src={value} alt="icon" className="w-full h-full object-cover" />
                 </div>
-              )}
-            </div>
+                <p className="font-bold text-sm flex-1">Prilagođena slika</p>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+                  Ukloni
+                </Button>
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       )}

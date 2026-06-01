@@ -12,6 +12,7 @@ export * from './childInput';
 export * from './childUpdate';
 export * from './entry';
 export * from './entryInput';
+export * from './entryUpdate';
 export * from './healthStatus';
 export * from './summary';
 export * from './task';

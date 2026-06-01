@@ -31,6 +31,7 @@ import { hr } from "date-fns/locale";
 
 type GroupBy = "day" | "month" | "year";
 type ViewMode = "table" | "calendar" | "chart";
+type TimePeriod = "all" | "week" | "month" | "year";
 
 const MONTHS_HR = [
   "Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj",
@@ -63,6 +64,7 @@ export default function HistoryLog() {
 
   const [filterChildId, setFilterChildId] = useState<string>("all");
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<Date | null>(null);
@@ -78,14 +80,28 @@ export default function HistoryLog() {
     queryClient.invalidateQueries({ queryKey: getGetChildBalanceQueryKey(childId) });
   };
 
-  const filteredEntries = useMemo(
-    () => (entries || []).filter((e) => filterChildId === "all" || e.childId.toString() === filterChildId),
-    [entries, filterChildId]
-  );
+  const filteredEntries = useMemo(() => {
+    let result = (entries || []).filter(
+      (e) => filterChildId === "all" || e.childId.toString() === filterChildId
+    );
+    if (timePeriod !== "all") {
+      const now = new Date();
+      let cutoff: Date;
+      if (timePeriod === "week") {
+        cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (timePeriod === "month") {
+        cutoff = new Date(now.getFullYear(), now.getMonth(), 1);
+      } else {
+        cutoff = new Date(now.getFullYear(), 0, 1);
+      }
+      result = result.filter((e) => new Date(e.createdAt) >= cutoff);
+    }
+    return result;
+  }, [entries, filterChildId, timePeriod]);
 
-  // Chart data — grouped by task name
+  // Chart data — grouped by task name + summary rows
   const chartData = useMemo(() => {
-    const map: Record<string, { task: string; ukupno: number; puta: number; isPositive: boolean }> = {};
+    const map: Record<string, { task: string; ukupno: number; puta: number; isPositive: boolean; isSummary?: boolean }> = {};
     for (const entry of filteredEntries) {
       if (!map[entry.taskName]) {
         map[entry.taskName] = { task: entry.taskName, ukupno: 0, puta: 0, isPositive: entry.minutes > 0 };
@@ -93,10 +109,18 @@ export default function HistoryLog() {
       map[entry.taskName].ukupno += Math.abs(entry.minutes);
       map[entry.taskName].puta += 1;
     }
-    return Object.values(map).sort((a, b) => {
+    const taskItems = Object.values(map).sort((a, b) => {
       if (a.isPositive !== b.isPositive) return b.isPositive ? 1 : -1;
       return b.ukupno - a.ukupno;
     });
+    const totalEarned = taskItems.filter((t) => t.isPositive).reduce((s, t) => s + t.ukupno, 0);
+    const totalLost = taskItems.filter((t) => !t.isPositive).reduce((s, t) => s + t.ukupno, 0);
+    const earnedCount = taskItems.filter((t) => t.isPositive).reduce((s, t) => s + t.puta, 0);
+    const lostCount = taskItems.filter((t) => !t.isPositive).reduce((s, t) => s + t.puta, 0);
+    const summaries = [];
+    if (totalEarned > 0) summaries.push({ task: "★ Nagrade ukupno", ukupno: totalEarned, puta: earnedCount, isPositive: true, isSummary: true });
+    if (totalLost > 0) summaries.push({ task: "★ Kazne ukupno", ukupno: totalLost, puta: lostCount, isPositive: false, isSummary: true });
+    return [...summaries, ...taskItems];
   }, [filteredEntries]);
 
   // Calendar: entries by date string
@@ -192,7 +216,7 @@ export default function HistoryLog() {
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           <Select value={filterChildId} onValueChange={setFilterChildId}>
-            <SelectTrigger className="h-10 rounded-xl font-bold bg-card border-2 w-44">
+            <SelectTrigger className="h-10 rounded-xl font-bold bg-card border-2 w-40">
               <SelectValue placeholder="Sva djeca" />
             </SelectTrigger>
             <SelectContent>
@@ -202,8 +226,24 @@ export default function HistoryLog() {
           </Select>
         </div>
 
-        {/* View mode */}
+        {/* Period filter */}
         <div className="flex items-center gap-1 bg-muted rounded-xl p-1">
+          {([
+            ["all", "Sve"],
+            ["week", "Tjedan"],
+            ["month", "Mjesec"],
+            ["year", "Godina"],
+          ] as const).map(([period, label]) => (
+            <Button key={period} variant={timePeriod === period ? "default" : "ghost"} size="sm"
+              className="rounded-lg font-bold h-8 px-3 text-xs"
+              onClick={() => setTimePeriod(period)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+
+        {/* View mode */}
+        <div className="flex items-center gap-1 bg-muted rounded-xl p-1 ml-auto">
           {([
             ["table", Table2, "Tablica"],
             ["calendar", Calendar, "Kalendar"],
@@ -218,9 +258,8 @@ export default function HistoryLog() {
           ))}
         </div>
 
-
         {filteredEntries.length > 0 && (
-          <span className="text-sm text-muted-foreground ml-auto">{filteredEntries.length} zapisa</span>
+          <span className="text-sm text-muted-foreground">{filteredEntries.length} zapisa</span>
         )}
       </div>
 
@@ -417,8 +456,15 @@ export default function HistoryLog() {
                         <YAxis
                           type="category"
                           dataKey="task"
-                          width={130}
-                          tick={{ fontSize: 12, fontWeight: 600, fill: "hsl(var(--foreground))" }}
+                          width={148}
+                          tick={({ y, payload }: { y: number; payload: { value: string } }) => (
+                            <text x={0} y={y} dy={4} textAnchor="start" fontSize={12}
+                              fontWeight={payload.value.startsWith("★") ? 700 : 600}
+                              fill={payload.value.startsWith("★") ? "hsl(var(--foreground))" : "hsl(var(--muted-foreground))"}
+                            >
+                              {payload.value}
+                            </text>
+                          )}
                         />
                         <Tooltip
                           contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
@@ -432,7 +478,9 @@ export default function HistoryLog() {
                             <Cell
                               key={i}
                               fill={entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))"}
-                              fillOpacity={0.85}
+                              fillOpacity={entry.isSummary ? 1 : 0.65}
+                              stroke={entry.isSummary ? (entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))") : "none"}
+                              strokeWidth={entry.isSummary ? 2 : 0}
                             />
                           ))}
                         </Bar>
@@ -454,7 +502,7 @@ export default function HistoryLog() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Izbriši zapis?"
-        description="Sigurno želiš izbrisati ovaj zapis? Saldo djeteta će se automatski ažurirati."
+        description="Sigurno želiš izbrisati ovaj zapis? Podaci djeteta će se automatski ažurirati."
         onConfirm={handleDeleteConfirm}
       />
 

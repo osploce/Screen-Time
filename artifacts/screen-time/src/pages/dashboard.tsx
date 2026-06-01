@@ -6,24 +6,32 @@ import {
   useUpdateEntry,
   useDeleteEntry,
   useGetSummary,
+  useCreateChild,
+  useUpdateChild,
+  useDeleteChild,
+  getListChildrenQueryKey,
   getListChildEntriesQueryKey,
   getGetChildBalanceQueryKey,
   getGetSummaryQueryKey,
   getListEntriesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Minus, Search, CheckCircle, Zap, History, Pencil, Trash2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { Badge } from "@/components/ui/badge";
-import { AvatarDisplay } from "@/components/avatar-picker";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Plus, Minus, Search, CheckCircle, Zap, History, Pencil, Trash2, UserPlus } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { AvatarPicker, AvatarDisplay } from "@/components/avatar-picker";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 type Entry = {
   id: number;
@@ -36,6 +44,11 @@ type Entry = {
   createdAt: string;
 };
 
+const childSchema = z.object({
+  name: z.string().min(2, "Ime mora imati najmanje 2 slova"),
+  avatar: z.string().min(1, "Odaberi izgled profila"),
+});
+
 export default function Dashboard() {
   const { data: children, isLoading: childrenLoading } = useListChildren();
   const { data: tasks, isLoading: tasksLoading } = useListTasks();
@@ -43,14 +56,29 @@ export default function Dashboard() {
   const createEntry = useCreateEntry();
   const updateEntry = useUpdateEntry();
   const deleteEntry = useDeleteEntry();
+  const createChild = useCreateChild();
+  const updateChild = useUpdateChild();
+  const deleteChild = useDeleteChild();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
+
+  // Entry edit/delete state
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; childId: number } | null>(null);
   const [editTarget, setEditTarget] = useState<Entry | null>(null);
   const [editTaskId, setEditTaskId] = useState<string>("");
   const [editNote, setEditNote] = useState<string>("");
+
+  // Child CRUD state
+  const [isChildFormOpen, setIsChildFormOpen] = useState(false);
+  const [editingChildId, setEditingChildId] = useState<number | null>(null);
+  const [deleteChildTarget, setDeleteChildTarget] = useState<{ id: number; name: string } | null>(null);
+
+  const childForm = useForm<z.infer<typeof childSchema>>({
+    resolver: zodResolver(childSchema),
+    defaultValues: { name: "", avatar: "#FF6B35" },
+  });
 
   const activeChild = useMemo(() => {
     if (!children) return null;
@@ -71,6 +99,12 @@ export default function Dashboard() {
     queryClient.invalidateQueries({ queryKey: getListEntriesQueryKey() });
   };
 
+  const invalidateChildren = () => {
+    queryClient.invalidateQueries({ queryKey: getListChildrenQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
+  };
+
+  // --- Entry handlers ---
   const handleApplyTask = (taskId: number, taskName: string, minutes: number) => {
     if (!activeChild) return;
     createEntry.mutate(
@@ -87,7 +121,7 @@ export default function Dashboard() {
     );
   };
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteEntryConfirm = () => {
     if (!deleteTarget) return;
     deleteEntry.mutate(
       { id: deleteTarget.id },
@@ -127,6 +161,60 @@ export default function Dashboard() {
     );
   };
 
+  // --- Child handlers ---
+  const onChildSubmit = (values: z.infer<typeof childSchema>) => {
+    if (editingChildId) {
+      updateChild.mutate(
+        { id: editingChildId, data: values },
+        {
+          onSuccess: () => {
+            invalidateChildren();
+            setEditingChildId(null);
+            setIsChildFormOpen(false);
+            childForm.reset({ name: "", avatar: "#FF6B35" });
+            toast({ title: "Profil ažuriran" });
+          },
+        }
+      );
+    } else {
+      createChild.mutate(
+        { data: values },
+        {
+          onSuccess: () => {
+            invalidateChildren();
+            setIsChildFormOpen(false);
+            childForm.reset({ name: "", avatar: "#FF6B35" });
+            toast({ title: "Dijete dodano" });
+          },
+        }
+      );
+    }
+  };
+
+  const openEditChild = (child: { id: number; name: string; avatar: string }) => {
+    childForm.setValue("name", child.name);
+    childForm.setValue("avatar", child.avatar);
+    setEditingChildId(child.id);
+    setIsChildFormOpen(true);
+  };
+
+  const handleDeleteChildConfirm = () => {
+    if (!deleteChildTarget) return;
+    deleteChild.mutate(
+      { id: deleteChildTarget.id },
+      {
+        onSuccess: () => {
+          invalidateChildren();
+          queryClient.invalidateQueries({ queryKey: getListEntriesQueryKey() });
+          if (selectedChildId === deleteChildTarget.id) setSelectedChildId(null);
+          setDeleteChildTarget(null);
+          toast({ title: "Profil obrisan" });
+        },
+      }
+    );
+  };
+
+  // --- Render ---
   if (childrenLoading || tasksLoading || summaryLoading) {
     return (
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -143,18 +231,53 @@ export default function Dashboard() {
 
   if (!children || children.length === 0) {
     return (
-      <div className="text-center py-20 px-4 animate-in fade-in zoom-in-95 duration-500">
-        <div className="bg-primary/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Zap className="w-12 h-12 text-primary" />
+      <>
+        <div className="text-center py-20 px-4 animate-in fade-in zoom-in-95 duration-500">
+          <div className="bg-primary/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Zap className="w-12 h-12 text-primary" />
+          </div>
+          <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u Ekransko Vrijeme!</h2>
+          <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
+            Dodaj prvi profil djeteta za početak upravljanja ekranskim vremenom.
+          </p>
+          <Button size="lg" className="rounded-full h-14 px-8 text-lg font-bold" onClick={() => setIsChildFormOpen(true)}>
+            <UserPlus className="mr-2 w-6 h-6" /> Dodaj profil djeteta
+          </Button>
         </div>
-        <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u Ekransko Vrijeme!</h2>
-        <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
-          Dodaj prvi profil djeteta za početak upravljanja ekranskim vremenom.
-        </p>
-        <Button size="lg" className="rounded-full h-14 px-8 text-lg font-bold" onClick={() => (window.location.href = "/children")}>
-          <Plus className="mr-2 w-6 h-6" /> Dodaj profil djeteta
-        </Button>
-      </div>
+
+        {/* Child form dialog (for empty state) */}
+        <Dialog open={isChildFormOpen} onOpenChange={(open) => {
+          setIsChildFormOpen(open);
+          if (!open) { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); }
+        }}>
+          <DialogContent className="sm:max-w-[500px] rounded-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-display font-bold">Novi profil</DialogTitle>
+            </DialogHeader>
+            <Form {...childForm}>
+              <form onSubmit={childForm.handleSubmit(onChildSubmit)} className="space-y-6 mt-4">
+                <FormField control={childForm.control} name="name" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
+                    <FormControl><Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={childForm.control} name="avatar" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-bold text-base">Izgled profila</FormLabel>
+                    <FormControl><AvatarPicker value={field.value} onChange={field.onChange} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={createChild.isPending || updateChild.isPending}>
+                  {createChild.isPending || updateChild.isPending ? "Spremanje..." : "Spremi profil"}
+                </Button>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 
@@ -170,21 +293,45 @@ export default function Dashboard() {
           <p className="text-muted-foreground text-lg">Tko danas zarađuje vrijeme?</p>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 items-center">
           {children.map((child) => (
-            <button
-              key={child.id}
-              onClick={() => setSelectedChildId(child.id)}
-              className={`flex-shrink-0 flex items-center gap-3 px-5 py-3 rounded-full transition-colors duration-200 font-bold text-lg border-2 ${
-                activeChild?.id === child.id
-                  ? "bg-primary text-primary-foreground border-primary shadow-md"
-                  : "bg-card text-muted-foreground border-transparent hover:border-border hover:bg-muted"
-              }`}
-            >
-              <AvatarDisplay avatar={child.avatar} name={child.name} size="sm" />
-              {child.name}
-            </button>
+            <div key={child.id} className="group relative flex-shrink-0">
+              <button
+                onClick={() => setSelectedChildId(child.id)}
+                className={`flex items-center gap-3 px-5 py-3 rounded-full font-bold text-lg border-2 transition-colors duration-200 ${
+                  activeChild?.id === child.id
+                    ? "bg-primary text-primary-foreground border-primary shadow-md"
+                    : "bg-card text-muted-foreground border-transparent hover:border-border hover:bg-muted"
+                }`}
+              >
+                <AvatarDisplay avatar={child.avatar} name={child.name} size="sm" />
+                {child.name}
+              </button>
+              {/* Hover edit/delete */}
+              <div className="absolute -top-2 -right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <button
+                  onClick={(e) => { e.stopPropagation(); openEditChild(child); }}
+                  className="p-1.5 bg-card border shadow-sm rounded-lg text-muted-foreground hover:text-primary hover:border-primary/50 transition-colors"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setDeleteChildTarget({ id: child.id, name: child.name }); }}
+                  className="p-1.5 bg-card border shadow-sm rounded-lg text-muted-foreground hover:text-destructive hover:border-destructive/50 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
           ))}
+          {/* Add child button */}
+          <button
+            onClick={() => { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); setIsChildFormOpen(true); }}
+            className="flex-shrink-0 w-12 h-12 rounded-full border-2 border-dashed border-muted-foreground/30 hover:border-primary hover:bg-primary/5 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
+            title="Dodaj dijete"
+          >
+            <UserPlus className="w-5 h-5" />
+          </button>
         </div>
       </div>
 
@@ -220,7 +367,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {/* Quick Apply Actions */}
+            {/* Quick Apply */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
@@ -340,16 +487,16 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Delete confirm */}
+      {/* Entry delete confirm */}
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Izbriši aktivnost?"
-        description="Sigurno želiš izbrisati ovaj zapis? Saldo djeteta će se automatski ažurirati."
-        onConfirm={handleDeleteConfirm}
+        description="Sigurno želiš izbrisati ovaj zapis? Podaci djeteta će se automatski ažurirati."
+        onConfirm={handleDeleteEntryConfirm}
       />
 
-      {/* Edit dialog */}
+      {/* Entry edit dialog */}
       <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
         <DialogContent className="sm:max-w-[420px] rounded-3xl">
           <DialogHeader>
@@ -361,7 +508,6 @@ export default function Dashboard() {
                 <Label className="font-bold text-base">Dijete</Label>
                 <p className="text-muted-foreground font-semibold">{editTarget.childName}</p>
               </div>
-
               <div className="space-y-2">
                 <Label className="font-bold text-base">Zadatak</Label>
                 <Select value={editTaskId} onValueChange={setEditTaskId}>
@@ -377,7 +523,6 @@ export default function Dashboard() {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-2">
                 <Label className="font-bold text-base">Bilješka (opcionalno)</Label>
                 <Input
@@ -387,7 +532,6 @@ export default function Dashboard() {
                   className="h-11 rounded-xl"
                 />
               </div>
-
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>Odustani</Button>
                 <Button className="flex-1 rounded-xl font-bold" onClick={handleEditSave} disabled={updateEntry.isPending}>
@@ -398,6 +542,50 @@ export default function Dashboard() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Child form dialog */}
+      <Dialog open={isChildFormOpen} onOpenChange={(open) => {
+        setIsChildFormOpen(open);
+        if (!open) { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); }
+      }}>
+        <DialogContent className="sm:max-w-[500px] rounded-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-display font-bold">
+              {editingChildId ? "Uredi profil" : "Novi profil"}
+            </DialogTitle>
+          </DialogHeader>
+          <Form {...childForm}>
+            <form onSubmit={childForm.handleSubmit(onChildSubmit)} className="space-y-6 mt-4">
+              <FormField control={childForm.control} name="name" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
+                  <FormControl><Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={childForm.control} name="avatar" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="font-bold text-base">Izgled profila</FormLabel>
+                  <FormControl><AvatarPicker value={field.value} onChange={field.onChange} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={createChild.isPending || updateChild.isPending}>
+                {createChild.isPending || updateChild.isPending ? "Spremanje..." : "Spremi profil"}
+              </Button>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Child delete confirm */}
+      <ConfirmDialog
+        open={!!deleteChildTarget}
+        onOpenChange={(open) => !open && setDeleteChildTarget(null)}
+        title="Izbriši profil?"
+        description={`Sigurno želiš izbrisati profil za ${deleteChildTarget?.name}? Ovo će obrisati sve podatke i povijest ovog djeteta.`}
+        onConfirm={handleDeleteChildConfirm}
+      />
     </div>
   );
 }

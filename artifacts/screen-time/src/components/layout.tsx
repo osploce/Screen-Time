@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Clock, Users, ListTodo, History, Settings } from "lucide-react";
+import { Clock, ListTodo, History, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LayoutProps {
@@ -12,9 +12,9 @@ export function Layout({ children }: LayoutProps) {
 
   const navItems = [
     { href: "/", icon: Clock, label: "Nadzorna ploča" },
-    { href: "/children", icon: Users, label: "Djeca" },
     { href: "/tasks", icon: ListTodo, label: "Zadaci i pravila" },
     { href: "/history", icon: History, label: "Povijest" },
+    { href: "/settings", icon: Settings, label: "Postavke" },
   ];
 
   return (

@@ -11,10 +11,10 @@ export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
 
   const navItems = [
-    { href: "/", icon: Clock, label: "Dashboard" },
-    { href: "/children", icon: Users, label: "Children" },
-    { href: "/tasks", icon: ListTodo, label: "Tasks & Rules" },
-    { href: "/history", icon: History, label: "History" },
+    { href: "/", icon: Clock, label: "Nadzorna ploča" },
+    { href: "/children", icon: Users, label: "Djeca" },
+    { href: "/tasks", icon: ListTodo, label: "Zadaci i pravila" },
+    { href: "/history", icon: History, label: "Povijest" },
   ];
 
   return (

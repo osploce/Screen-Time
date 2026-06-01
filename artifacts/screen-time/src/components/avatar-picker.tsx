@@ -123,9 +123,9 @@ const PATTERNS = [
     label: "Valovi",
     value: "pattern-waves",
     style: {
-      background: "linear-gradient(135deg, #4ECDC4, #118AB2)",
-      backgroundImage:
-        "repeating-radial-gradient(circle at 0 0, transparent 0, rgba(255,255,255,0.08) 14px), repeating-linear-gradient(rgba(255,255,255,0.1), rgba(255,255,255,0.1))",
+      background: "linear-gradient(180deg, #0077b6 0%, #0096c7 50%, #00b4d8 100%)",
+      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='30'%3E%3Cpath d='M0 15 C10 5%2C 20 5%2C 30 15 S50 25%2C 60 15 S70 5%2C 80 15' fill='none' stroke='rgba(255%2C255%2C255%2C0.45)' stroke-width='2.5'/%3E%3Cpath d='M0 23 C10 13%2C 20 13%2C 30 23 S50 33%2C 60 23 S70 13%2C 80 23' fill='none' stroke='rgba(255%2C255%2C255%2C0.25)' stroke-width='2'/%3E%3Cpath d='M0 7 C10 -3%2C 20 -3%2C 30 7 S50 17%2C 60 7 S70 -3%2C 80 7' fill='none' stroke='rgba(255%2C255%2C255%2C0.25)' stroke-width='2'/%3E%3C/svg%3E")`,
+      backgroundSize: "80px 30px",
     } as React.CSSProperties,
   },
   {

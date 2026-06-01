@@ -13,7 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { History, Filter, Trash2, Calendar, CalendarDays, CalendarRange, List, Table2, BarChart2, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { History, Filter, Trash2, Calendar, BarChart2, ChevronLeft, ChevronRight, Pencil, Table2, CalendarDays, CalendarRange } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import {
   startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   addDays, addMonths, subMonths, isSameMonth, isSameDay, format,
@@ -30,12 +30,15 @@ import {
 import { hr } from "date-fns/locale";
 
 type GroupBy = "day" | "month" | "year";
-type ViewMode = "list" | "table" | "calendar" | "chart";
+type ViewMode = "table" | "calendar" | "chart";
 
-function getGroupKey(date: Date, groupBy: GroupBy): string {
-  if (groupBy === "day") return format(date, "EEEE, d. MMMM yyyy.", { locale: hr });
-  if (groupBy === "month") return format(date, "MMMM yyyy.", { locale: hr });
-  return String(date.getFullYear());
+const MONTHS_HR = [
+  "Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj",
+  "Srpanj", "Kolovoz", "Rujan", "Listopad", "Studeni", "Prosinac",
+];
+
+function formatMonthYear(date: Date): string {
+  return `${MONTHS_HR[date.getMonth()]} ${date.getFullYear()}.`;
 }
 
 type Entry = {
@@ -60,7 +63,7 @@ export default function HistoryLog() {
 
   const [filterChildId, setFilterChildId] = useState<string>("all");
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<Date | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; childId: number } | null>(null);
@@ -80,29 +83,26 @@ export default function HistoryLog() {
     [entries, filterChildId]
   );
 
-  // List view: grouped
-  const grouped = useMemo(() => {
-    const groups: Record<string, Entry[]> = {};
-    for (const entry of filteredEntries) {
-      const key = getGroupKey(new Date(entry.createdAt), groupBy);
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(entry as Entry);
-    }
-    return groups;
-  }, [filteredEntries, groupBy]);
-
-  // Chart data
+  // Chart data — separate earned vs lost per period
   const chartData = useMemo(() => {
-    const map: Record<string, { label: string; minutes: number }> = {};
+    const map: Record<string, { label: string; Zarada: number; Kazna: number }> = {};
     for (const entry of filteredEntries) {
       const d = new Date(entry.createdAt);
       let key: string;
       let label: string;
-      if (groupBy === "year") { key = String(d.getFullYear()); label = key; }
-      else if (groupBy === "month") { key = format(d, "yyyy-MM"); label = format(d, "MMM yy", { locale: hr }); }
-      else { key = format(d, "yyyy-MM-dd"); label = format(d, "d.M.", { locale: hr }); }
-      if (!map[key]) map[key] = { label, minutes: 0 };
-      map[key].minutes += entry.minutes;
+      if (groupBy === "year") {
+        key = String(d.getFullYear());
+        label = `${d.getFullYear()}.`;
+      } else if (groupBy === "month") {
+        key = format(d, "yyyy-MM");
+        label = `${MONTHS_HR[d.getMonth()]} ${d.getFullYear()}.`;
+      } else {
+        key = format(d, "yyyy-MM-dd");
+        label = format(d, "d.M.", { locale: hr });
+      }
+      if (!map[key]) map[key] = { label, Zarada: 0, Kazna: 0 };
+      if (entry.minutes > 0) map[key].Zarada += entry.minutes;
+      else map[key].Kazna += Math.abs(entry.minutes);
     }
     return Object.entries(map)
       .sort(([a], [b]) => a.localeCompare(b))
@@ -120,7 +120,7 @@ export default function HistoryLog() {
     return map;
   }, [filteredEntries]);
 
-  // Build calendar grid
+  // Build calendar grid (Mon–Sun)
   const calendarDays = useMemo(() => {
     const first = startOfMonth(calendarMonth);
     const last = endOfMonth(calendarMonth);
@@ -179,10 +179,12 @@ export default function HistoryLog() {
 
   const EntryActions = ({ entry }: { entry: Entry }) => (
     <div className="flex items-center gap-1 flex-shrink-0">
-      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary rounded-lg" onClick={() => openEdit(entry)}>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary rounded-lg"
+        onClick={() => openEdit(entry)}>
         <Pencil className="w-4 h-4" />
       </Button>
-      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-lg" onClick={() => setDeleteTarget({ id: entry.id, childId: entry.childId })}>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive rounded-lg"
+        onClick={() => setDeleteTarget({ id: entry.id, childId: entry.childId })}>
         <Trash2 className="w-4 h-4" />
       </Button>
     </div>
@@ -212,21 +214,33 @@ export default function HistoryLog() {
 
         {/* View mode */}
         <div className="flex items-center gap-1 bg-muted rounded-xl p-1">
-          {([["list", List, "Popis"], ["table", Table2, "Tablica"], ["calendar", Calendar, "Kalendar"], ["chart", BarChart2, "Graf"]] as const).map(([mode, Icon, label]) => (
-            <Button key={mode} variant={viewMode === mode ? "default" : "ghost"} size="sm" className="rounded-lg font-bold gap-1.5 h-8"
+          {([
+            ["table", Table2, "Tablica"],
+            ["calendar", Calendar, "Kalendar"],
+            ["chart", BarChart2, "Graf"],
+          ] as const).map(([mode, Icon, label]) => (
+            <Button key={mode} variant={viewMode === mode ? "default" : "ghost"} size="sm"
+              className="rounded-lg font-bold gap-1.5 h-8"
               onClick={() => setViewMode(mode as ViewMode)}>
-              <Icon className="w-4 h-4" /><span className="hidden sm:inline">{label}</span>
+              <Icon className="w-4 h-4" />
+              <span className="hidden sm:inline">{label}</span>
             </Button>
           ))}
         </div>
 
-        {/* Group by — only for list and chart */}
-        {(viewMode === "list" || viewMode === "chart") && (
+        {/* Group by — only for chart */}
+        {viewMode === "chart" && (
           <div className="flex items-center gap-1 bg-muted rounded-xl p-1">
-            {([["day", CalendarDays, "Dan"], ["month", Calendar, "Mjesec"], ["year", CalendarRange, "Godina"]] as const).map(([g, Icon, label]) => (
-              <Button key={g} variant={groupBy === g ? "default" : "ghost"} size="sm" className="rounded-lg font-bold gap-1.5 h-8"
+            {([
+              ["day", CalendarDays, "Dan"],
+              ["month", Calendar, "Mjesec"],
+              ["year", CalendarRange, "Godina"],
+            ] as const).map(([g, Icon, label]) => (
+              <Button key={g} variant={groupBy === g ? "default" : "ghost"} size="sm"
+                className="rounded-lg font-bold gap-1.5 h-8"
                 onClick={() => setGroupBy(g as GroupBy)}>
-                <Icon className="w-4 h-4" /><span className="hidden sm:inline">{label}</span>
+                <Icon className="w-4 h-4" />
+                <span className="hidden sm:inline">{label}</span>
               </Button>
             ))}
           </div>
@@ -246,61 +260,6 @@ export default function HistoryLog() {
         </Card>
       ) : (
         <>
-          {/* LIST VIEW */}
-          {viewMode === "list" && (
-            <div className="space-y-6">
-              {Object.entries(grouped).map(([groupLabel, groupEntries]) => {
-                const groupTotal = groupEntries.reduce((s, e) => s + e.minutes, 0);
-                return (
-                  <div key={groupLabel} className="space-y-2">
-                    <div className="flex items-center gap-3 px-1">
-                      <h3 className="font-display font-bold text-lg capitalize">{groupLabel}</h3>
-                      <div className="flex-1 h-px bg-border" />
-                      <Badge className={`font-bold text-sm border-0 ${groupTotal >= 0 ? "bg-secondary/20 text-secondary" : "bg-destructive/20 text-destructive"}`}>
-                        {groupTotal > 0 ? "+" : ""}{groupTotal} min
-                      </Badge>
-                    </div>
-                    <Card className="rounded-3xl border-2 shadow-sm overflow-hidden bg-card">
-                      <CardContent className="p-0">
-                        <div className="divide-y divide-border">
-                          {groupEntries.map((entry) => {
-                            const date = new Date(entry.createdAt);
-                            return (
-                              <div key={entry.id} className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors group">
-                                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-6 min-w-0">
-                                  <div className="w-24 flex-shrink-0 text-sm font-bold text-muted-foreground">
-                                    {groupBy !== "day" && <span className="block">{format(date, "d.M.", { locale: hr })}</span>}
-                                    <span className="font-normal">{format(date, "HH:mm")}</span>
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                      <span className="font-bold text-base">{entry.childName}</span>
-                                      <span className="text-muted-foreground opacity-60">•</span>
-                                      <span className="font-semibold text-sm opacity-80">{entry.taskName}</span>
-                                    </div>
-                                    {entry.note && <p className="text-sm text-muted-foreground truncate">{entry.note}</p>}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 flex-shrink-0">
-                                  <Badge className={`text-base px-3 py-1 font-bold border-0 ${entry.minutes >= 0 ? "bg-secondary/20 text-secondary" : "bg-destructive/20 text-destructive"}`}>
-                                    {entry.minutes > 0 ? "+" : ""}{entry.minutes} min
-                                  </Badge>
-                                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <EntryActions entry={entry} />
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
           {/* TABLE VIEW */}
           {viewMode === "table" && (
             <Card className="rounded-3xl border-2 shadow-sm overflow-hidden">
@@ -313,7 +272,7 @@ export default function HistoryLog() {
                         <th className="text-left p-4 font-bold">Dijete</th>
                         <th className="text-left p-4 font-bold">Zadatak</th>
                         <th className="text-right p-4 font-bold">Minute</th>
-                        <th className="text-left p-4 font-bold">Bilješka</th>
+                        <th className="text-left p-4 font-bold hidden md:table-cell">Bilješka</th>
                         <th className="p-4"></th>
                       </tr>
                     </thead>
@@ -323,7 +282,8 @@ export default function HistoryLog() {
                         return (
                           <tr key={entry.id} className="hover:bg-muted/30 transition-colors group">
                             <td className="p-4 text-muted-foreground whitespace-nowrap">
-                              {format(date, "d.M.yyyy.", { locale: hr })}<br />
+                              <span className="font-semibold">{format(date, "d.M.yyyy.", { locale: hr })}</span>
+                              <br />
                               <span className="text-xs">{format(date, "HH:mm")}</span>
                             </td>
                             <td className="p-4 font-bold">{entry.childName}</td>
@@ -333,7 +293,9 @@ export default function HistoryLog() {
                                 {entry.minutes > 0 ? "+" : ""}{entry.minutes}
                               </Badge>
                             </td>
-                            <td className="p-4 text-muted-foreground max-w-[180px] truncate">{entry.note ?? "—"}</td>
+                            <td className="p-4 text-muted-foreground max-w-[180px] truncate hidden md:table-cell">
+                              {entry.note ?? "—"}
+                            </td>
                             <td className="p-4">
                               <div className="opacity-0 group-hover:opacity-100 transition-opacity">
                                 <EntryActions entry={entry} />
@@ -356,20 +318,22 @@ export default function HistoryLog() {
                 <CardContent className="p-4 md:p-6">
                   {/* Month nav */}
                   <div className="flex items-center justify-between mb-6">
-                    <Button variant="outline" size="icon" className="rounded-xl" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))}>
+                    <Button variant="outline" size="icon" className="rounded-xl"
+                      onClick={() => { setCalendarMonth(subMonths(calendarMonth, 1)); setCalendarSelectedDay(null); }}>
                       <ChevronLeft className="w-5 h-5" />
                     </Button>
-                    <h3 className="font-display font-bold text-xl capitalize">
-                      {format(calendarMonth, "MMMM yyyy.", { locale: hr })}
+                    <h3 className="font-display font-bold text-xl">
+                      {formatMonthYear(calendarMonth)}
                     </h3>
-                    <Button variant="outline" size="icon" className="rounded-xl" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))}>
+                    <Button variant="outline" size="icon" className="rounded-xl"
+                      onClick={() => { setCalendarMonth(addMonths(calendarMonth, 1)); setCalendarSelectedDay(null); }}>
                       <ChevronRight className="w-5 h-5" />
                     </Button>
                   </div>
 
                   {/* Day headers */}
                   <div className="grid grid-cols-7 mb-2">
-                    {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => (
+                    {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map((d) => (
                       <div key={d} className="text-center text-xs font-bold text-muted-foreground py-1">{d}</div>
                     ))}
                   </div>
@@ -381,7 +345,7 @@ export default function HistoryLog() {
                       const dayEntries = entriesByDate[key] ?? [];
                       const net = dayEntries.reduce((s, e) => s + e.minutes, 0);
                       const isCurrentMonth = isSameMonth(day, calendarMonth);
-                      const isSelected = calendarSelectedDay && isSameDay(day, calendarSelectedDay);
+                      const isSelected = calendarSelectedDay ? isSameDay(day, calendarSelectedDay) : false;
                       const isToday = isSameDay(day, new Date());
                       return (
                         <button
@@ -410,8 +374,8 @@ export default function HistoryLog() {
               {/* Selected day entries */}
               {calendarSelectedDay && (
                 <div className="space-y-2">
-                  <h3 className="font-display font-bold text-lg px-1 capitalize">
-                    {format(calendarSelectedDay, "EEEE, d. MMMM yyyy.", { locale: hr })}
+                  <h3 className="font-display font-bold text-lg px-1">
+                    {format(calendarSelectedDay, "EEEE, d.", { locale: hr })} {MONTHS_HR[calendarSelectedDay.getMonth()]} {calendarSelectedDay.getFullYear()}.
                     {calendarDayEntries.length > 0 && (
                       <span className="ml-3 text-base font-normal text-muted-foreground">{calendarDayEntries.length} zapisa</span>
                     )}
@@ -424,7 +388,7 @@ export default function HistoryLog() {
                     <Card className="rounded-2xl border-2 overflow-hidden">
                       <CardContent className="p-0">
                         <div className="divide-y divide-border">
-                          {calendarDayEntries.map(entry => (
+                          {calendarDayEntries.map((entry) => (
                             <div key={entry.id} className="p-4 flex items-center justify-between hover:bg-muted/30 group">
                               <div>
                                 <div className="flex items-center gap-2">
@@ -464,27 +428,23 @@ export default function HistoryLog() {
                   </div>
                 ) : (
                   <>
-                    <h3 className="font-display font-bold text-lg mb-6">Neto minute po {groupBy === "day" ? "danu" : groupBy === "month" ? "mjesecu" : "godini"}</h3>
+                    <h3 className="font-display font-bold text-lg mb-6">
+                      Zarada i kazne po {groupBy === "day" ? "danu" : groupBy === "month" ? "mjesecu" : "godini"}
+                    </h3>
                     <ResponsiveContainer width="100%" height={320}>
                       <BarChart data={chartData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="label" tick={{ fontSize: 12, fontWeight: 600, fill: "hsl(var(--muted-foreground))" }} />
-                        <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}`} />
+                        <XAxis dataKey="label" tick={{ fontSize: 11, fontWeight: 600, fill: "hsl(var(--muted-foreground))" }} />
+                        <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v) => `${v} min`} />
                         <Tooltip
                           contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
-                          formatter={(v: number) => [`${v > 0 ? "+" : ""}${v} min`, "Neto"]}
+                          formatter={(v: number, name: string) => [`+${v} min`, name === "Zarada" ? "Zarada" : "Kazna"]}
                         />
-                        <Bar dataKey="minutes" radius={[6, 6, 0, 0]}>
-                          {chartData.map((entry, i) => (
-                            <Cell key={i} fill={entry.minutes >= 0 ? "hsl(var(--secondary))" : "hsl(var(--destructive))"} fillOpacity={0.85} />
-                          ))}
-                        </Bar>
+                        <Legend formatter={(value) => <span style={{ fontWeight: 700, fontSize: 13 }}>{value}</span>} />
+                        <Bar dataKey="Zarada" fill="hsl(var(--secondary))" fillOpacity={0.85} radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="Kazna" fill="hsl(var(--destructive))" fillOpacity={0.85} radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
-                    <div className="flex gap-4 mt-4 justify-center text-sm">
-                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-secondary" /><span className="text-muted-foreground">Pozitivno (zarada)</span></div>
-                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-destructive" /><span className="text-muted-foreground">Negativno (kazna)</span></div>
-                    </div>
                   </>
                 )}
               </CardContent>
@@ -530,7 +490,8 @@ export default function HistoryLog() {
               </div>
               <div className="space-y-2">
                 <Label className="font-bold text-base">Bilješka (opcionalno)</Label>
-                <Input value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="npr. super se potrudila!" className="h-11 rounded-xl" />
+                <Input value={editNote} onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="npr. super se potrudila!" className="h-11 rounded-xl" />
               </div>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>Odustani</Button>

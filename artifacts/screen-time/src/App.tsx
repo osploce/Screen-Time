@@ -4,17 +4,33 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { SettingsProvider } from "@/contexts/settings-context";
+import { AuthProvider, useAuth } from "@/contexts/auth-context";
 
 // Pages
 import Dashboard from "@/pages/dashboard";
 import TasksManager from "@/pages/tasks";
 import HistoryLog from "@/pages/history";
 import SettingsPage from "@/pages/settings";
+import LoginPage from "@/pages/login";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
 
 function Router() {
+  const { loggedIn, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-background">
+        <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!loggedIn) {
+    return <LoginPage />;
+  }
+
   return (
     <Layout>
       <Switch>
@@ -34,7 +50,9 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
+            <AuthProvider>
+              <Router />
+            </AuthProvider>
           </WouterRouter>
           <Toaster />
         </TooltipProvider>

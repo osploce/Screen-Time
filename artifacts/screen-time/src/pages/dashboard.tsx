@@ -468,11 +468,11 @@ export default function Dashboard() {
                           <Badge className={entry.minutes > 0 ? "bg-secondary/20 text-secondary border-0 font-bold" : "bg-destructive/20 text-destructive border-0 font-bold"}>
                             {entry.minutes > 0 ? "+" : ""}{entry.minutes}
                           </Badge>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary rounded-lg"
                             onClick={() => openEdit(entry as Entry)}>
                             <Pencil className="w-3.5 h-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive rounded-lg"
                             onClick={() => setDeleteTarget({ id: entry.id, childId: entry.childId })}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>

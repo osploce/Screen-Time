@@ -1,7 +1,9 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Clock, ListTodo, History, Settings } from "lucide-react";
+import { Clock, ListTodo, History, Settings, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/auth-context";
+import { Button } from "@/components/ui/button";
 
 interface LayoutProps {
   children: ReactNode;
@@ -9,6 +11,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const { logout, username } = useAuth();
 
   const navItems = [
     { href: "/", icon: Clock, label: "Nadzorna ploča" },
@@ -73,6 +76,22 @@ export function Layout({ children }: LayoutProps) {
             );
           })}
         </nav>
+
+        <div className="border-t pt-4 mt-4 space-y-2">
+          {username && (
+            <p className="text-xs text-muted-foreground px-2 truncate font-medium">
+              Prijavljeni: <span className="font-bold text-foreground">{username}</span>
+            </p>
+          )}
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 px-4 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-2xl font-bold"
+            onClick={() => void logout()}
+          >
+            <LogOut className="w-5 h-5" />
+            Odjava
+          </Button>
+        </div>
       </div>
 
       {/* Main Content */}

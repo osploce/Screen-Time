@@ -21,7 +21,7 @@ import { ListTodo, Plus, Pencil, Trash2, CheckCircle, Minus, Printer } from "luc
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -48,7 +48,6 @@ export default function TasksManager() {
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [selectedPrint, setSelectedPrint] = useState<Set<number>>(new Set());
-  const [printSymbol, setPrintSymbol] = useState<"check" | "cross">("check");
 
   const openPrintDialog = () => {
     setSelectedPrint(new Set(tasks?.map((t) => t.id) ?? []));
@@ -66,28 +65,44 @@ export default function TasksManager() {
     const selected = (tasks ?? []).filter((t) => selectedPrint.has(t.id));
     const printRewards = selected.filter((t) => t.category === "reward");
     const printPenalties = selected.filter((t) => t.category === "penalty");
-    const sym = printSymbol === "check" ? "✓" : "✗";
 
-    const section = (items: typeof selected, label: string, color: string) =>
-      items.length === 0 ? "" : `
-        <h2 style="font-size:15px;font-weight:bold;color:${color};margin:18px 0 8px;grid-column:1/-1">${label}</h2>
-        ${items.map((t) => `
-          <div style="display:flex;align-items:center;gap:7px;padding:5px 2px;border-bottom:1px solid #e5e7eb;font-size:13px;break-inside:avoid">
-            <div style="width:22px;height:22px;border:1.5px solid #6b7280;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;color:#374151">${sym}</div>
-            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.icon ? t.icon + " " : ""}${t.name}</span>
-            <span style="font-size:11px;font-weight:bold;color:${t.minutes > 0 ? "#16a34a" : "#dc2626"};white-space:nowrap">${t.minutes > 0 ? "+" : ""}${t.minutes} min</span>
-          </div>`).join("")}`;
+    const item = (t: (typeof selected)[number]) => `
+      <div style="display:flex;align-items:center;gap:6px;padding:5px 2px;border-bottom:1px solid #e5e7eb;font-size:12.5px;break-inside:avoid">
+        <div style="width:20px;height:20px;border:1.5px solid #9ca3af;border-radius:3px;flex-shrink:0"></div>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.icon ? t.icon + " " : ""}${t.name}</span>
+        <span style="font-size:11px;font-weight:bold;color:${t.minutes > 0 ? "#16a34a" : "#dc2626"};white-space:nowrap">${t.minutes > 0 ? "+" : ""}${t.minutes} min</span>
+      </div>`;
+
+    const rewardsHtml = printRewards.length === 0 ? "" : `
+      <div style="grid-column:span 2">
+        <h2 style="font-size:14px;font-weight:bold;color:#16a34a;margin:0 0 8px;display:flex;align-items:center;gap:5px">✅ Nagrade</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px">
+          ${printRewards.map(item).join("")}
+        </div>
+      </div>`;
+
+    const penaltiesHtml = printPenalties.length === 0 ? "" : `
+      <div style="grid-column:span 1">
+        <h2 style="font-size:14px;font-weight:bold;color:#dc2626;margin:0 0 8px;display:flex;align-items:center;gap:5px">❌ Kazne</h2>
+        ${printPenalties.map(item).join("")}
+      </div>`;
 
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ScreenTime — Zadaci i pravila</title>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:20px;color:#111}
-.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 20px}
-@media print{body{padding:10px}}</style></head><body>
-<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
-  <span style="font-size:22px">🕐</span>
-  <h1 style="font-size:20px;font-weight:bold">ScreenTime — Zadaci i pravila</h1>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:Arial,sans-serif;padding:20px;color:#111}
+  @media print{body{padding:10px}}
+</style>
+<script>window.onafterprint = function(){ window.close(); };<\/script>
+</head><body>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+  <span style="font-size:20px">🕐</span>
+  <h1 style="font-size:19px;font-weight:bold">ScreenTime — Zadaci i pravila</h1>
 </div>
-<p style="font-size:11px;color:#6b7280;margin-bottom:10px">${new Date().toLocaleDateString("hr-HR", { day:"2-digit", month:"2-digit", year:"numeric" })}</p>
-<div class="grid">${section(printRewards, "✅ Nagrade", "#16a34a")}${section(printPenalties, "❌ Kazne", "#dc2626")}</div>
+<p style="font-size:11px;color:#6b7280;margin-bottom:12px">${new Date().toLocaleDateString("hr-HR", { day:"2-digit", month:"2-digit", year:"numeric" })}</p>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:0 24px;align-items:start">
+  ${rewardsHtml}${penaltiesHtml}
+</div>
 </body></html>`;
 
     const win = window.open("", "_blank");
@@ -205,29 +220,6 @@ export default function TasksManager() {
               </DialogHeader>
 
               <div className="space-y-5 mt-2">
-                {/* Symbol picker */}
-                <div className="space-y-2">
-                  <p className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Simbol u kućici</p>
-                  <div className="flex gap-3">
-                    {(["check", "cross"] as const).map((sym) => (
-                      <button
-                        key={sym}
-                        onClick={() => setPrintSymbol(sym)}
-                        className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 font-bold text-base transition-all ${
-                          printSymbol === sym
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border text-muted-foreground hover:border-primary/40"
-                        }`}
-                      >
-                        <span className="w-6 h-6 border-[1.5px] border-current rounded flex items-center justify-center text-sm">
-                          {sym === "check" ? "✓" : "✗"}
-                        </span>
-                        {sym === "check" ? "Kvačica" : "Iksić"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Select all / none */}
                 <div className="flex items-center justify-between">
                   <p className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Odaberi zadatke</p>

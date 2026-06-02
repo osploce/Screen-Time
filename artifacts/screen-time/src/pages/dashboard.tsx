@@ -236,7 +236,7 @@ export default function Dashboard() {
           <div className="bg-primary/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
             <Zap className="w-12 h-12 text-primary" />
           </div>
-          <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u Ekransko Vrijeme!</h2>
+          <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u ScreenTime!</h2>
           <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
             Dodaj prvi profil djeteta za početak upravljanja ekranskim vremenom.
           </p>

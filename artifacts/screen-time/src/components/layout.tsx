@@ -48,8 +48,8 @@ export function Layout({ children }: LayoutProps) {
             <Clock className="w-8 h-8" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight leading-none text-foreground">Ekransko</h1>
-            <h1 className="text-xl font-bold tracking-tight leading-none text-primary">Vrijeme</h1>
+            <h1 className="text-xl font-bold tracking-tight leading-none text-foreground">Screen</h1>
+            <h1 className="text-xl font-bold tracking-tight leading-none text-primary">Time</h1>
           </div>
         </div>
 

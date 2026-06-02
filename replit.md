@@ -1,4 +1,4 @@
-# Ekransko Vrijeme
+# ScreenTime
 
 Aplikacija za upravljanje vremenom na mobitelu za djecu — roditelji nagrađuju ili kažnjavaju djecu minutama ekranskog vremena.
 
@@ -47,7 +47,7 @@ Aplikacija za upravljanje vremenom na mobitelu za djecu — roditelji nagrađuju
 
 ## User preferences
 
-- App name: "Ekransko Vrijeme" (Croatian)
+- App name: "ScreenTime"
 - UI language: English (variable content in Croatian)
 
 ## Gotchas

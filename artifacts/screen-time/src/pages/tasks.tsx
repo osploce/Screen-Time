@@ -17,9 +17,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ListTodo, Plus, Pencil, Trash2, CheckCircle, Minus } from "lucide-react";
+import { ListTodo, Plus, Pencil, Trash2, CheckCircle, Minus, Printer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -44,6 +46,58 @@ export default function TasksManager() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [selectedPrint, setSelectedPrint] = useState<Set<number>>(new Set());
+  const [printSymbol, setPrintSymbol] = useState<"check" | "cross">("check");
+
+  const openPrintDialog = () => {
+    setSelectedPrint(new Set(tasks?.map((t) => t.id) ?? []));
+    setIsPrintOpen(true);
+  };
+
+  const togglePrint = (id: number) =>
+    setSelectedPrint((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+
+  const handlePrint = () => {
+    const selected = (tasks ?? []).filter((t) => selectedPrint.has(t.id));
+    const printRewards = selected.filter((t) => t.category === "reward");
+    const printPenalties = selected.filter((t) => t.category === "penalty");
+    const sym = printSymbol === "check" ? "✓" : "✗";
+
+    const section = (items: typeof selected, label: string, color: string) =>
+      items.length === 0 ? "" : `
+        <h2 style="font-size:15px;font-weight:bold;color:${color};margin:18px 0 8px;grid-column:1/-1">${label}</h2>
+        ${items.map((t) => `
+          <div style="display:flex;align-items:center;gap:7px;padding:5px 2px;border-bottom:1px solid #e5e7eb;font-size:13px;break-inside:avoid">
+            <div style="width:22px;height:22px;border:1.5px solid #6b7280;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;color:#374151">${sym}</div>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.icon ? t.icon + " " : ""}${t.name}</span>
+            <span style="font-size:11px;font-weight:bold;color:${t.minutes > 0 ? "#16a34a" : "#dc2626"};white-space:nowrap">${t.minutes > 0 ? "+" : ""}${t.minutes} min</span>
+          </div>`).join("")}`;
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ScreenTime — Zadaci i pravila</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:20px;color:#111}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 20px}
+@media print{body{padding:10px}}</style></head><body>
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+  <span style="font-size:22px">🕐</span>
+  <h1 style="font-size:20px;font-weight:bold">ScreenTime — Zadaci i pravila</h1>
+</div>
+<p style="font-size:11px;color:#6b7280;margin-bottom:10px">${new Date().toLocaleDateString("hr-HR", { day:"2-digit", month:"2-digit", year:"numeric" })}</p>
+<div class="grid">${section(printRewards, "✅ Nagrade", "#16a34a")}${section(printPenalties, "❌ Kazne", "#dc2626")}</div>
+</body></html>`;
+
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); }, 400);
+    }
+  };
 
   const form = useForm<z.infer<typeof taskSchema>>({
     resolver: zodResolver(taskSchema),
@@ -131,16 +185,126 @@ export default function TasksManager() {
           <p className="text-muted-foreground text-lg">Definiraj kako se zarađuje ili gubi vrijeme.</p>
         </div>
 
-        <Dialog
-          open={isCreateOpen}
-          onOpenChange={(open) => {
-            setIsCreateOpen(open);
-            if (!open) {
-              setEditingTask(null);
-              form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
-            }
-          }}
-        >
+        <div className="flex gap-2">
+          <Button
+            size="lg"
+            variant="outline"
+            className="rounded-full font-bold"
+            onClick={openPrintDialog}
+            disabled={!tasks?.length}
+          >
+            <Printer className="mr-2 w-5 h-5" /> Ispiši
+          </Button>
+
+          <Dialog open={isPrintOpen} onOpenChange={setIsPrintOpen}>
+            <DialogContent className="sm:max-w-[620px] rounded-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="text-2xl font-display font-bold flex items-center gap-2">
+                  <Printer className="w-6 h-6" /> Ispis zadataka i pravila
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-5 mt-2">
+                {/* Symbol picker */}
+                <div className="space-y-2">
+                  <p className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Simbol u kućici</p>
+                  <div className="flex gap-3">
+                    {(["check", "cross"] as const).map((sym) => (
+                      <button
+                        key={sym}
+                        onClick={() => setPrintSymbol(sym)}
+                        className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 font-bold text-base transition-all ${
+                          printSymbol === sym
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:border-primary/40"
+                        }`}
+                      >
+                        <span className="w-6 h-6 border-[1.5px] border-current rounded flex items-center justify-center text-sm">
+                          {sym === "check" ? "✓" : "✗"}
+                        </span>
+                        {sym === "check" ? "Kvačica" : "Iksić"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Select all / none */}
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-sm text-muted-foreground uppercase tracking-wide">Odaberi zadatke</p>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" className="h-7 text-xs rounded-lg"
+                      onClick={() => setSelectedPrint(new Set(tasks?.map((t) => t.id) ?? []))}>
+                      Sve
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs rounded-lg"
+                      onClick={() => setSelectedPrint(new Set())}>
+                      Ništa
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Rewards */}
+                {rewards.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="font-bold text-secondary flex items-center gap-1.5"><CheckCircle className="w-4 h-4" /> Nagrade</p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {rewards.map((t) => (
+                        <label key={t.id} className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-muted/50 cursor-pointer">
+                          <Checkbox
+                            id={`p-${t.id}`}
+                            checked={selectedPrint.has(t.id)}
+                            onCheckedChange={() => togglePrint(t.id)}
+                          />
+                          <span className="text-sm">{t.icon && <span className="mr-1">{t.icon}</span>}{t.name}</span>
+                          <span className="ml-auto text-xs font-bold text-secondary">+{t.minutes}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Penalties */}
+                {penalties.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="font-bold text-destructive flex items-center gap-1.5"><Minus className="w-4 h-4" /> Kazne</p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {penalties.map((t) => (
+                        <label key={t.id} className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-muted/50 cursor-pointer">
+                          <Checkbox
+                            id={`p-${t.id}`}
+                            checked={selectedPrint.has(t.id)}
+                            onCheckedChange={() => togglePrint(t.id)}
+                          />
+                          <span className="text-sm">{t.icon && <span className="mr-1">{t.icon}</span>}{t.name}</span>
+                          <span className="ml-auto text-xs font-bold text-destructive">{t.minutes}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <Button
+                  className="w-full h-12 rounded-xl font-bold text-base"
+                  disabled={selectedPrint.size === 0}
+                  onClick={handlePrint}
+                >
+                  <Printer className="mr-2 w-5 h-5" />
+                  Ispiši odabrane ({selectedPrint.size})
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog
+            open={isCreateOpen}
+            onOpenChange={(open) => {
+              setIsCreateOpen(open);
+              if (!open) {
+                setEditingTask(null);
+                form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
+              }
+            }}
+          >
           <DialogTrigger asChild>
             <Button size="lg" className="rounded-full font-bold">
               <Plus className="mr-2 w-5 h-5" /> Stvori pravilo
@@ -239,6 +403,7 @@ export default function TasksManager() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {isLoading ? (

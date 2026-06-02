@@ -536,7 +536,7 @@ export default function HistoryLog() {
               <div className="space-y-2">
                 <Label className="font-bold text-base">Bilješka (opcionalno)</Label>
                 <Input value={editNote} onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="npr. zaslužio nagradu" className="h-11 rounded-xl" />
+                  placeholder="" className="h-11 rounded-xl" />
               </div>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>Odustani</Button>

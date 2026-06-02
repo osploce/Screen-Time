@@ -528,7 +528,7 @@ export default function Dashboard() {
                 <Input
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="npr. zaslužio nagradu"
+                  placeholder=""
                   className="h-11 rounded-xl"
                 />
               </div>

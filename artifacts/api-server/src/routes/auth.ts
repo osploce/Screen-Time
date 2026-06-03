@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 const router = Router();
 
 router.get("/auth/me", (req, res) => {
+  res.set("Cache-Control", "no-store");
   if (req.session.userId) {
     res.json({ loggedIn: true, username: req.session.username });
   } else {

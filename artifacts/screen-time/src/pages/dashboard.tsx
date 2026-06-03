@@ -174,6 +174,9 @@ export default function Dashboard() {
             childForm.reset({ name: "", avatar: "#FF6B35" });
             toast({ title: "Profil ažuriran" });
           },
+          onError: () => {
+            toast({ title: "Greška pri spremanju profila", variant: "destructive" });
+          },
         }
       );
     } else {
@@ -185,6 +188,9 @@ export default function Dashboard() {
             setIsChildFormOpen(false);
             childForm.reset({ name: "", avatar: "#FF6B35" });
             toast({ title: "Dijete dodano" });
+          },
+          onError: () => {
+            toast({ title: "Greška pri dodavanju djeteta", variant: "destructive" });
           },
         }
       );

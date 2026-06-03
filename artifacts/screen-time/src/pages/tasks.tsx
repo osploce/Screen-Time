@@ -135,6 +135,9 @@ export default function TasksManager() {
             setIsCreateOpen(false);
             toast({ title: "Pravilo ažurirano" });
           },
+          onError: () => {
+            toast({ title: "Greška pri ažuriranju pravila", variant: "destructive" });
+          },
         }
       );
     } else {
@@ -146,6 +149,9 @@ export default function TasksManager() {
             setIsCreateOpen(false);
             form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
             toast({ title: "Pravilo dodano" });
+          },
+          onError: () => {
+            toast({ title: "Greška pri dodavanju pravila", variant: "destructive" });
           },
         }
       );

@@ -167,8 +167,13 @@ export default function Dashboard() {
       updateChild.mutate(
         { id: editingChildId, data: values },
         {
-          onSuccess: () => {
-            invalidateChildren();
+          onSuccess: (updated) => {
+            queryClient.setQueryData(
+              getListChildrenQueryKey(),
+              (old: NonNullable<typeof children>) =>
+                old ? old.map((c) => (c.id === editingChildId ? updated : c)) : [updated]
+            );
+            queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
             setEditingChildId(null);
             setIsChildFormOpen(false);
             childForm.reset({ name: "", avatar: "#FF6B35" });
@@ -183,8 +188,13 @@ export default function Dashboard() {
       createChild.mutate(
         { data: values },
         {
-          onSuccess: () => {
-            invalidateChildren();
+          onSuccess: (newChild) => {
+            queryClient.setQueryData(
+              getListChildrenQueryKey(),
+              (old: NonNullable<typeof children>) => (old ? [...old, newChild] : [newChild])
+            );
+            queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
+            setSelectedChildId(newChild.id);
             setIsChildFormOpen(false);
             childForm.reset({ name: "", avatar: "#FF6B35" });
             toast({ title: "Dijete dodano" });

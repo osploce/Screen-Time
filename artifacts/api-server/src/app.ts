@@ -2,14 +2,23 @@ import express, { type Express, type Request, type Response, type NextFunction }
 import cors from "cors";
 import pinoHttp from "pino-http";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import { Pool } from "pg";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET environment variable is required");
 }
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL environment variable is required");
+}
+
+const PgSession = connectPgSimple(session);
+const pgPool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 const app: Express = express();
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({
@@ -36,6 +45,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
+    store: new PgSession({ pool: pgPool, tableName: "session", createTableIfMissing: false }),
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,

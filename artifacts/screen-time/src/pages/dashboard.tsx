@@ -254,7 +254,7 @@ export default function Dashboard() {
           </div>
           <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u ScreenTime!</h2>
           <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
-            Dodaj prvi profil djeteta za početak upravljanja ekranskim vremenom.
+            Dodaj profil djeteta za početak upravljanja vremenom provedenim za ekranom.
           </p>
           <Button size="lg" className="rounded-full h-14 px-8 text-lg font-bold" onClick={() => setIsChildFormOpen(true)}>
             <UserPlus className="mr-2 w-6 h-6" /> Dodaj profil djeteta

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, childrenTable, entriesTable } from "@workspace/db";
 import {
   CreateChildBody,
@@ -19,28 +19,38 @@ import { tasksTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
-router.get("/children", async (_req, res): Promise<void> => {
-  const children = await db.select().from(childrenTable).orderBy(childrenTable.createdAt);
+router.get("/children", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
+  const children = await db
+    .select()
+    .from(childrenTable)
+    .where(eq(childrenTable.userId, userId))
+    .orderBy(childrenTable.createdAt);
   res.json(ListChildrenResponse.parse(children));
 });
 
 router.post("/children", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const parsed = CreateChildBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [child] = await db.insert(childrenTable).values(parsed.data).returning();
+  const [child] = await db.insert(childrenTable).values({ ...parsed.data, userId }).returning();
   res.status(201).json(GetChildResponse.parse(child));
 });
 
 router.get("/children/:id", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = GetChildParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [child] = await db.select().from(childrenTable).where(eq(childrenTable.id, params.data.id));
+  const [child] = await db
+    .select()
+    .from(childrenTable)
+    .where(and(eq(childrenTable.id, params.data.id), eq(childrenTable.userId, userId)));
   if (!child) {
     res.status(404).json({ error: "Child not found" });
     return;
@@ -49,6 +59,7 @@ router.get("/children/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/children/:id", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = UpdateChildParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -62,7 +73,7 @@ router.patch("/children/:id", async (req, res): Promise<void> => {
   const [child] = await db
     .update(childrenTable)
     .set(parsed.data)
-    .where(eq(childrenTable.id, params.data.id))
+    .where(and(eq(childrenTable.id, params.data.id), eq(childrenTable.userId, userId)))
     .returning();
   if (!child) {
     res.status(404).json({ error: "Child not found" });
@@ -72,12 +83,16 @@ router.patch("/children/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/children/:id", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = DeleteChildParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [child] = await db.delete(childrenTable).where(eq(childrenTable.id, params.data.id)).returning();
+  const [child] = await db
+    .delete(childrenTable)
+    .where(and(eq(childrenTable.id, params.data.id), eq(childrenTable.userId, userId)))
+    .returning();
   if (!child) {
     res.status(404).json({ error: "Child not found" });
     return;
@@ -86,13 +101,17 @@ router.delete("/children/:id", async (req, res): Promise<void> => {
 });
 
 router.get("/children/:id/balance", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = GetChildBalanceParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
   const childId = params.data.id;
-  const [child] = await db.select().from(childrenTable).where(eq(childrenTable.id, childId));
+  const [child] = await db
+    .select()
+    .from(childrenTable)
+    .where(and(eq(childrenTable.id, childId), eq(childrenTable.userId, userId)));
   if (!child) {
     res.status(404).json({ error: "Child not found" });
     return;
@@ -111,12 +130,21 @@ router.get("/children/:id/balance", async (req, res): Promise<void> => {
 });
 
 router.get("/children/:id/entries", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = ListChildEntriesParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
   const childId = params.data.id;
+  const [child] = await db
+    .select()
+    .from(childrenTable)
+    .where(and(eq(childrenTable.id, childId), eq(childrenTable.userId, userId)));
+  if (!child) {
+    res.status(404).json({ error: "Child not found" });
+    return;
+  }
   const rows = await db
     .select({
       id: entriesTable.id,

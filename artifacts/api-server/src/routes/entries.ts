@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, childrenTable, tasksTable, entriesTable } from "@workspace/db";
 import {
   CreateEntryBody,
@@ -12,7 +12,8 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/entries", async (_req, res): Promise<void> => {
+router.get("/entries", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const rows = await db
     .select({
       id: entriesTable.id,
@@ -25,26 +26,36 @@ router.get("/entries", async (_req, res): Promise<void> => {
       createdAt: entriesTable.createdAt,
     })
     .from(entriesTable)
-    .innerJoin(childrenTable, eq(entriesTable.childId, childrenTable.id))
+    .innerJoin(childrenTable, and(
+      eq(entriesTable.childId, childrenTable.id),
+      eq(childrenTable.userId, userId),
+    ))
     .innerJoin(tasksTable, eq(entriesTable.taskId, tasksTable.id))
     .orderBy(sql`${entriesTable.createdAt} desc`);
   res.json(ListEntriesResponse.parse(rows));
 });
 
 router.post("/entries", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const parsed = CreateEntryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const [child] = await db.select().from(childrenTable).where(eq(childrenTable.id, parsed.data.childId));
+  const [child] = await db
+    .select()
+    .from(childrenTable)
+    .where(and(eq(childrenTable.id, parsed.data.childId), eq(childrenTable.userId, userId)));
   if (!child) {
     res.status(404).json({ error: "Child not found" });
     return;
   }
 
-  const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, parsed.data.taskId));
+  const [task] = await db
+    .select()
+    .from(tasksTable)
+    .where(and(eq(tasksTable.id, parsed.data.taskId), eq(tasksTable.userId, userId)));
   if (!task) {
     res.status(404).json({ error: "Task not found" });
     return;
@@ -73,6 +84,7 @@ router.post("/entries", async (req, res): Promise<void> => {
 });
 
 router.patch("/entries/:id", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
   const params = UpdateEntryParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -88,7 +100,10 @@ router.patch("/entries/:id", async (req, res): Promise<void> => {
   const updateData: Record<string, unknown> = {};
 
   if (parsed.data.taskId !== undefined) {
-    const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, parsed.data.taskId));
+    const [task] = await db
+      .select()
+      .from(tasksTable)
+      .where(and(eq(tasksTable.id, parsed.data.taskId), eq(tasksTable.userId, userId)));
     if (!task) {
       res.status(404).json({ error: "Task not found" });
       return;

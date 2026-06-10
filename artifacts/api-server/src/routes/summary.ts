@@ -1,14 +1,16 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, childrenTable, tasksTable, entriesTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/summary", async (_req, res): Promise<void> => {
+router.get("/summary", async (req, res): Promise<void> => {
+  const userId = req.session.userId!;
+
   const [children, tasks, recentRows] = await Promise.all([
-    db.select().from(childrenTable),
-    db.select().from(tasksTable),
+    db.select().from(childrenTable).where(eq(childrenTable.userId, userId)),
+    db.select().from(tasksTable).where(eq(tasksTable.userId, userId)),
     db
       .select({
         id: entriesTable.id,
@@ -21,13 +23,21 @@ router.get("/summary", async (_req, res): Promise<void> => {
         createdAt: entriesTable.createdAt,
       })
       .from(entriesTable)
-      .innerJoin(childrenTable, eq(entriesTable.childId, childrenTable.id))
+      .innerJoin(childrenTable, and(
+        eq(entriesTable.childId, childrenTable.id),
+        eq(childrenTable.userId, userId),
+      ))
       .innerJoin(tasksTable, eq(entriesTable.taskId, tasksTable.id))
       .orderBy(sql`${entriesTable.createdAt} desc`)
       .limit(20),
   ]);
 
-  const allEntries = await db.select().from(entriesTable);
+  const childIds = children.map(c => c.id);
+  const allEntries = childIds.length > 0
+    ? await db.select().from(entriesTable).where(
+        sql`${entriesTable.childId} = ANY(${sql.raw(`ARRAY[${childIds.join(",")}]::int[]`)})`,
+      )
+    : [];
 
   const childrenBalances = children.map((child) => {
     const childEntries = allEntries.filter((e) => e.childId === child.id);

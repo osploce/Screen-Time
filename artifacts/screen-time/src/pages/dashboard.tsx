@@ -27,11 +27,30 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Plus, Minus, Search, CheckCircle, Zap, History, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Plus, Minus, Search, CheckCircle, Zap, History, Pencil, Trash2, UserPlus, User, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { AvatarPicker, AvatarDisplay } from "@/components/avatar-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+
+const COOLDOWN_MS = 10 * 60 * 1000;
+
+const RECOMMENDED_REWARDS = [
+  { name: "Domaća zadaća", icon: "📚", minutes: 30 },
+  { name: "Sređivanje sobe", icon: "🧹", minutes: 20 },
+  { name: "Umij se i operi zube", icon: "🪥", minutes: 10 },
+  { name: "Nameštaj krevet", icon: "🛏️", minutes: 10 },
+  { name: "Pomoć kod jela", icon: "🍽️", minutes: 15 },
+  { name: "Čitanje knjige", icon: "📖", minutes: 20 },
+  { name: "Sport ili igra vani", icon: "🏃", minutes: 30 },
+];
+
+const RECOMMENDED_PENALTIES = [
+  { name: "Previše ekrana", icon: "📱", minutes: 30 },
+  { name: "Loše ponašanje", icon: "😤", minutes: 15 },
+  { name: "Neposlušnost", icon: "🚫", minutes: 20 },
+  { name: "Kasno lijeganje", icon: "🕐", minutes: 10 },
+];
 
 type Entry = {
   id: number;
@@ -63,14 +82,13 @@ export default function Dashboard() {
   const { toast } = useToast();
 
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
+  const [lastEntryTime, setLastEntryTime] = useState<Record<number, number>>({});
 
-  // Entry edit/delete state
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; childId: number } | null>(null);
   const [editTarget, setEditTarget] = useState<Entry | null>(null);
   const [editTaskId, setEditTaskId] = useState<string>("");
   const [editNote, setEditNote] = useState<string>("");
 
-  // Child CRUD state
   const [isChildFormOpen, setIsChildFormOpen] = useState(false);
   const [editingChildId, setEditingChildId] = useState<number | null>(null);
   const [deleteChildTarget, setDeleteChildTarget] = useState<{ id: number; name: string } | null>(null);
@@ -104,13 +122,26 @@ export default function Dashboard() {
     queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
   };
 
-  // --- Entry handlers ---
   const handleApplyTask = (taskId: number, taskName: string, minutes: number) => {
     if (!activeChild) return;
+
+    const last = lastEntryTime[activeChild.id] ?? 0;
+    const elapsed = Date.now() - last;
+    if (last && elapsed < COOLDOWN_MS) {
+      const remaining = Math.ceil((COOLDOWN_MS - elapsed) / 60000);
+      toast({
+        title: "Pričekaj malo ⏱️",
+        description: `Sljedeća aktivnost za ${activeChild.name} može se dodati za ${remaining} min.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     createEntry.mutate(
       { data: { childId: activeChild.id, taskId } },
       {
         onSuccess: () => {
+          setLastEntryTime((prev) => ({ ...prev, [activeChild.id]: Date.now() }));
           toast({
             title: minutes > 0 ? "Vrijeme dodano!" : "Vrijeme oduzeto",
             description: `${minutes > 0 ? "+" : ""}${minutes} min za ${activeChild.name} — ${taskName}`,
@@ -161,7 +192,6 @@ export default function Dashboard() {
     );
   };
 
-  // --- Child handlers ---
   const onChildSubmit = (values: z.infer<typeof childSchema>) => {
     if (editingChildId) {
       updateChild.mutate(
@@ -230,7 +260,42 @@ export default function Dashboard() {
     );
   };
 
-  // --- Render ---
+  const childDialog = (
+    <Dialog open={isChildFormOpen} onOpenChange={(open) => {
+      setIsChildFormOpen(open);
+      if (!open) { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); }
+    }}>
+      <DialogContent className="sm:max-w-[500px] rounded-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-display font-bold">
+            {editingChildId ? "Uredi profil" : "Postavi profil djeteta"}
+          </DialogTitle>
+        </DialogHeader>
+        <Form {...childForm}>
+          <form onSubmit={childForm.handleSubmit(onChildSubmit)} className="space-y-6 mt-4">
+            <FormField control={childForm.control} name="name" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
+                <FormControl><Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={childForm.control} name="avatar" render={({ field }) => (
+              <FormItem>
+                <FormLabel className="font-bold text-base">Izgled profila</FormLabel>
+                <FormControl><AvatarPicker value={field.value} onChange={field.onChange} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={createChild.isPending || updateChild.isPending}>
+              {createChild.isPending || updateChild.isPending ? "Spremanje..." : "Spremi profil"}
+            </Button>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (childrenLoading || tasksLoading || summaryLoading) {
     return (
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -248,57 +313,107 @@ export default function Dashboard() {
   if (!children || children.length === 0) {
     return (
       <>
-        <div className="text-center py-20 px-4 animate-in fade-in zoom-in-95 duration-500">
-          <div className="bg-primary/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Zap className="w-12 h-12 text-primary" />
+        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div>
+            <h1 className="text-4xl md:text-5xl font-display font-extrabold tracking-tight text-foreground mb-2">Nadzorna ploča</h1>
+            <p className="text-muted-foreground text-lg">Dobrodošli! Postavite profil djeteta za početak.</p>
           </div>
-          <h2 className="text-3xl font-display font-bold mb-4 text-foreground">Dobrodošli u ScreenTime!</h2>
-          <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
-            Dodaj profil djeteta za početak upravljanja vremenom provedenim za ekranom.
-          </p>
-          <Button size="lg" className="rounded-full h-14 px-8 text-lg font-bold" onClick={() => setIsChildFormOpen(true)}>
-            <UserPlus className="mr-2 w-6 h-6" /> Dodaj profil djeteta
-          </Button>
+
+          {/* Placeholder profile card */}
+          <Card className="rounded-3xl border-2 border-dashed shadow-sm">
+            <CardContent className="p-6 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <User className="w-8 h-8 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="text-xl font-bold text-foreground">Profil djeteta</p>
+                  <p className="text-muted-foreground text-sm">Ime nije postavljeno — klikni uredi</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="rounded-xl font-bold"
+                  onClick={() => { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); setIsChildFormOpen(true); }}
+                >
+                  <Pencil className="w-4 h-4 mr-2" /> Uredi
+                </Button>
+                <Button variant="ghost" size="icon" className="rounded-xl text-muted-foreground/40" disabled title="Nema profila za brisanje">
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Recommended tasks */}
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-display font-bold mb-1">Preporučeni zadaci i pravila</h2>
+              <p className="text-muted-foreground">Primjeri koje možeš dodati u <span className="font-semibold">Zadaci i pravila</span>.</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Rewards */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="p-1.5 bg-secondary/20 text-secondary rounded-lg"><Plus className="w-4 h-4" /></div>
+                  <h3 className="text-lg font-display font-bold">Nagrade</h3>
+                </div>
+                {RECOMMENDED_REWARDS.map((task) => (
+                  <div
+                    key={task.name}
+                    className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl leading-none">{task.icon}</span>
+                      <span className="font-semibold text-foreground">{task.name}</span>
+                    </div>
+                    <Badge className="bg-secondary/20 text-secondary border-0 font-bold text-sm px-2.5">+{task.minutes} min</Badge>
+                  </div>
+                ))}
+              </div>
+
+              {/* Penalties */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="p-1.5 bg-destructive/10 text-destructive rounded-lg"><Minus className="w-4 h-4" /></div>
+                  <h3 className="text-lg font-display font-bold">Kazne</h3>
+                </div>
+                {RECOMMENDED_PENALTIES.map((task) => (
+                  <div
+                    key={task.name}
+                    className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl leading-none">{task.icon}</span>
+                      <span className="font-semibold text-foreground">{task.name}</span>
+                    </div>
+                    <Badge className="bg-destructive/20 text-destructive border-0 font-bold text-sm px-2.5">−{task.minutes} min</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-2xl text-sm text-muted-foreground">
+              <Zap className="w-5 h-5 text-primary flex-shrink-0" />
+              <span>Dodaj zadatke i pravila u sekciji <span className="font-bold text-foreground">Zadaci i pravila</span>, zatim postavi profil djeteta i počni pratiti ekransko vrijeme.</span>
+            </div>
+          </div>
         </div>
 
-        {/* Child form dialog (for empty state) */}
-        <Dialog open={isChildFormOpen} onOpenChange={(open) => {
-          setIsChildFormOpen(open);
-          if (!open) { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); }
-        }}>
-          <DialogContent className="sm:max-w-[500px] rounded-3xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-display font-bold">Novi profil</DialogTitle>
-            </DialogHeader>
-            <Form {...childForm}>
-              <form onSubmit={childForm.handleSubmit(onChildSubmit)} className="space-y-6 mt-4">
-                <FormField control={childForm.control} name="name" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
-                    <FormControl><Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={childForm.control} name="avatar" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-bold text-base">Izgled profila</FormLabel>
-                    <FormControl><AvatarPicker value={field.value} onChange={field.onChange} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={createChild.isPending || updateChild.isPending}>
-                  {createChild.isPending || updateChild.isPending ? "Spremanje..." : "Spremi profil"}
-                </Button>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        {childDialog}
       </>
     );
   }
 
   const rewards = tasks?.filter((t) => t.minutes > 0 && t.isActive) || [];
   const penalties = tasks?.filter((t) => t.minutes < 0 && t.isActive) || [];
+
+  const cooldownRemaining = activeChild
+    ? Math.max(0, Math.ceil((COOLDOWN_MS - (Date.now() - (lastEntryTime[activeChild.id] ?? 0))) / 60000))
+    : 0;
+  const isCoolingDown = activeChild ? !!(lastEntryTime[activeChild.id] && cooldownRemaining > 0) : false;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -323,7 +438,6 @@ export default function Dashboard() {
                 <AvatarDisplay avatar={child.avatar} name={child.name} size="sm" />
                 {child.name}
               </button>
-              {/* Hover edit/delete */}
               <div className="absolute -top-2 -right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                 <button
                   onClick={(e) => { e.stopPropagation(); openEditChild(child); }}
@@ -340,7 +454,6 @@ export default function Dashboard() {
               </div>
             </div>
           ))}
-          {/* Add child button */}
           <button
             onClick={() => { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); setIsChildFormOpen(true); }}
             className="flex-shrink-0 w-12 h-12 rounded-full border-2 border-dashed border-muted-foreground/30 hover:border-primary hover:bg-primary/5 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
@@ -353,7 +466,6 @@ export default function Dashboard() {
 
       {activeChild && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Action Area */}
           <div className="lg:col-span-2 space-y-6">
             {/* Balance Card */}
             <Card className="bg-gradient-to-br from-primary to-accent border-0 text-primary-foreground shadow-xl overflow-hidden relative">
@@ -383,6 +495,16 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
+            {/* Cooldown notice */}
+            {isCoolingDown && (
+              <div className="flex items-center gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-sm">
+                <Clock className="w-5 h-5 text-amber-600 flex-shrink-0" />
+                <span className="text-amber-700 font-semibold">
+                  Sljedeća aktivnost za <span className="font-bold">{activeChild.name}</span> može se dodati za <span className="font-bold">{cooldownRemaining} min</span>.
+                </span>
+              </div>
+            )}
+
             {/* Quick Apply */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
@@ -399,9 +521,13 @@ export default function Dashboard() {
                     {rewards.map((task) => (
                       <button
                         key={task.id}
-                        disabled={createEntry.isPending}
+                        disabled={createEntry.isPending || isCoolingDown}
                         onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
-                        className="group flex items-center justify-between p-4 bg-card hover:bg-secondary/10 border-2 border-transparent hover:border-secondary/30 rounded-2xl transition-all text-left shadow-sm active:scale-[0.98]"
+                        className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                          isCoolingDown
+                            ? "opacity-50 cursor-not-allowed"
+                            : "hover:bg-secondary/10 hover:border-secondary/30"
+                        }`}
                       >
                         <div className="flex items-center gap-3">
                           {task.icon ? (
@@ -432,9 +558,13 @@ export default function Dashboard() {
                     {penalties.map((task) => (
                       <button
                         key={task.id}
-                        disabled={createEntry.isPending}
+                        disabled={createEntry.isPending || isCoolingDown}
                         onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
-                        className="group flex items-center justify-between p-4 bg-card hover:bg-destructive/10 border-2 border-transparent hover:border-destructive/30 rounded-2xl transition-all text-left shadow-sm active:scale-[0.98]"
+                        className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                          isCoolingDown
+                            ? "opacity-50 cursor-not-allowed"
+                            : "hover:bg-destructive/10 hover:border-destructive/30"
+                        }`}
                       >
                         <div className="flex items-center gap-3">
                           {task.icon ? (
@@ -559,40 +689,7 @@ export default function Dashboard() {
         </DialogContent>
       </Dialog>
 
-      {/* Child form dialog */}
-      <Dialog open={isChildFormOpen} onOpenChange={(open) => {
-        setIsChildFormOpen(open);
-        if (!open) { setEditingChildId(null); childForm.reset({ name: "", avatar: "#FF6B35" }); }
-      }}>
-        <DialogContent className="sm:max-w-[500px] rounded-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-display font-bold">
-              {editingChildId ? "Uredi profil" : "Novi profil"}
-            </DialogTitle>
-          </DialogHeader>
-          <Form {...childForm}>
-            <form onSubmit={childForm.handleSubmit(onChildSubmit)} className="space-y-6 mt-4">
-              <FormField control={childForm.control} name="name" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="font-bold text-base">Ime djeteta</FormLabel>
-                  <FormControl><Input placeholder="npr. Ema" className="h-12 text-lg rounded-xl" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={childForm.control} name="avatar" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="font-bold text-base">Izgled profila</FormLabel>
-                  <FormControl><AvatarPicker value={field.value} onChange={field.onChange} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={createChild.isPending || updateChild.isPending}>
-                {createChild.isPending || updateChild.isPending ? "Spremanje..." : "Spremi profil"}
-              </Button>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {childDialog}
 
       {/* Child delete confirm */}
       <ConfirmDialog

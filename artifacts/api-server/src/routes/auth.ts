@@ -2,7 +2,6 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -57,23 +56,6 @@ router.post("/auth/register", async (req, res) => {
   req.session.userId = user.id;
   req.session.username = user.username;
   res.status(201).json({ loggedIn: true, username: user.username });
-});
-
-// TEMPORARY CLEANUP ENDPOINT — remove after use
-router.post("/auth/admin-cleanup", async (req, res) => {
-  const { secret } = req.body as { secret?: string };
-  if (secret !== "scrub_2026_tmp") {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-  await db.execute(sql`DELETE FROM entries`);
-  await db.execute(sql`DELETE FROM children`);
-  await db.execute(sql`DELETE FROM users`);
-  await db.execute(sql`DELETE FROM session`);
-  await db.execute(sql`ALTER SEQUENCE children_id_seq RESTART WITH 1`);
-  await db.execute(sql`ALTER SEQUENCE users_id_seq RESTART WITH 1`);
-  await db.execute(sql`ALTER SEQUENCE entries_id_seq RESTART WITH 1`);
-  res.json({ ok: true, message: "All data wiped" });
 });
 
 export default router;

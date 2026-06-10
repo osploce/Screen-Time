@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend } from "recharts";
 import {
   startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   addDays, addMonths, subMonths, isSameMonth, isSameDay, format,
@@ -32,6 +32,7 @@ import { hr } from "date-fns/locale";
 type GroupBy = "day" | "month" | "year";
 type ViewMode = "table" | "calendar" | "chart";
 type TimePeriod = "all" | "week" | "month" | "year";
+type ChartMode = "task" | "date";
 
 const MONTHS_HR = [
   "Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj",
@@ -68,6 +69,7 @@ export default function HistoryLog() {
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<Date | null>(null);
+  const [chartMode, setChartMode] = useState<ChartMode>("task");
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; childId: number } | null>(null);
   const [editTarget, setEditTarget] = useState<Entry | null>(null);
   const [editTaskId, setEditTaskId] = useState<string>("");
@@ -121,6 +123,20 @@ export default function HistoryLog() {
     if (totalEarned > 0) summaries.push({ task: "★ Nagrade ukupno", ukupno: totalEarned, puta: earnedCount, isPositive: true, isSummary: true });
     if (totalLost > 0) summaries.push({ task: "★ Kazne ukupno", ukupno: totalLost, puta: lostCount, isPositive: false, isSummary: true });
     return [...summaries, ...taskItems];
+  }, [filteredEntries]);
+
+  // Chart data — grouped by date
+  const chartDataByDate = useMemo(() => {
+    const map: Record<string, { dateKey: string; displayDate: string; earned: number; lost: number; net: number }> = {};
+    for (const entry of filteredEntries) {
+      const dateKey = format(new Date(entry.createdAt), "yyyy-MM-dd");
+      const displayDate = format(new Date(entry.createdAt), "dd.MM.");
+      if (!map[dateKey]) map[dateKey] = { dateKey, displayDate, earned: 0, lost: 0, net: 0 };
+      if (entry.minutes > 0) map[dateKey].earned += entry.minutes;
+      else map[dateKey].lost += Math.abs(entry.minutes);
+      map[dateKey].net += entry.minutes;
+    }
+    return Object.values(map).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
   }, [filteredEntries]);
 
   // Calendar: entries by date string
@@ -433,64 +449,141 @@ export default function HistoryLog() {
           {viewMode === "chart" && (
             <Card className="rounded-3xl border-2 shadow-sm">
               <CardContent className="p-6">
-                {chartData.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
-                    <BarChart2 className="w-10 h-10 mb-3 opacity-20" />
-                    <p>Nema podataka za prikaz.</p>
+                {/* Chart mode toggle */}
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="font-display font-bold text-lg">
+                    {chartMode === "task" ? "Minute po zadatku" : "Minute po datumu"}
+                  </h3>
+                  <div className="flex items-center gap-1 bg-muted rounded-xl p-1">
+                    <Button
+                      variant={chartMode === "task" ? "default" : "ghost"}
+                      size="sm"
+                      className="rounded-lg font-bold h-8 px-3 text-xs"
+                      onClick={() => setChartMode("task")}
+                    >
+                      Po zadatku
+                    </Button>
+                    <Button
+                      variant={chartMode === "date" ? "default" : "ghost"}
+                      size="sm"
+                      className="rounded-lg font-bold h-8 px-3 text-xs"
+                      onClick={() => setChartMode("date")}
+                    >
+                      Po datumu
+                    </Button>
                   </div>
-                ) : (
-                  <>
-                    <h3 className="font-display font-bold text-lg mb-6">Minute po zadatku</h3>
-                    <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 48)}>
-                      <BarChart
-                        data={chartData}
-                        layout="vertical"
-                        margin={{ top: 5, right: 60, left: 8, bottom: 5 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                        <XAxis
-                          type="number"
-                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                          tickFormatter={(v) => `${v} min`}
-                        />
-                        <YAxis
-                          type="category"
-                          dataKey="task"
-                          width={148}
-                          tick={({ y, payload }: { y: number; payload: { value: string } }) => (
-                            <text x={0} y={y} dy={4} textAnchor="start" fontSize={12}
-                              fontWeight={payload.value.startsWith("★") ? 700 : 600}
-                              fill={payload.value.startsWith("★") ? "hsl(var(--foreground))" : "hsl(var(--muted-foreground))"}
-                            >
-                              {payload.value}
-                            </text>
-                          )}
-                        />
-                        <Tooltip
-                          contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
-                          formatter={(v: number, _: string, props: { payload?: { puta?: number; isPositive?: boolean } }) => [
-                            `${props.payload?.isPositive ? "+" : "-"}${v} min (${props.payload?.puta ?? 0}×)`,
-                            "Ukupno",
-                          ]}
-                        />
-                        <Bar dataKey="ukupno" radius={[0, 6, 6, 0]}>
-                          {chartData.map((entry, i) => (
-                            <Cell
-                              key={i}
-                              fill={entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))"}
-                              fillOpacity={entry.isSummary ? 1 : 0.65}
-                              stroke={entry.isSummary ? (entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))") : "none"}
-                              strokeWidth={entry.isSummary ? 2 : 0}
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                    <div className="flex gap-4 mt-4 justify-center text-sm">
-                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-secondary" /><span className="text-muted-foreground">Nagrade (zarada)</span></div>
-                      <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-destructive" /><span className="text-muted-foreground">Kazne (oduzeto)</span></div>
+                </div>
+
+                {/* By-task chart */}
+                {chartMode === "task" && (
+                  chartData.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
+                      <BarChart2 className="w-10 h-10 mb-3 opacity-20" />
+                      <p>Nema podataka za prikaz.</p>
                     </div>
-                  </>
+                  ) : (
+                    <>
+                      <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 48)}>
+                        <BarChart
+                          data={chartData}
+                          layout="vertical"
+                          margin={{ top: 5, right: 60, left: 8, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                          <XAxis
+                            type="number"
+                            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                            tickFormatter={(v) => `${v} min`}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="task"
+                            width={148}
+                            tick={({ y, payload }: { y: number; payload: { value: string } }) => (
+                              <text x={0} y={y} dy={4} textAnchor="start" fontSize={12}
+                                fontWeight={payload.value.startsWith("★") ? 700 : 600}
+                                fill={payload.value.startsWith("★") ? "hsl(var(--foreground))" : "hsl(var(--muted-foreground))"}
+                              >
+                                {payload.value}
+                              </text>
+                            )}
+                          />
+                          <Tooltip
+                            contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
+                            formatter={(v: number, _: string, props: { payload?: { puta?: number; isPositive?: boolean } }) => [
+                              `${props.payload?.isPositive ? "+" : "-"}${v} min (${props.payload?.puta ?? 0}×)`,
+                              "Ukupno",
+                            ]}
+                          />
+                          <Bar dataKey="ukupno" radius={[0, 6, 6, 0]}>
+                            {chartData.map((entry, i) => (
+                              <Cell
+                                key={i}
+                                fill={entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))"}
+                                fillOpacity={entry.isSummary ? 1 : 0.65}
+                                stroke={entry.isSummary ? (entry.isPositive ? "hsl(var(--secondary))" : "hsl(var(--destructive))") : "none"}
+                                strokeWidth={entry.isSummary ? 2 : 0}
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                      <div className="flex gap-4 mt-4 justify-center text-sm">
+                        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-secondary" /><span className="text-muted-foreground">Nagrade (zarada)</span></div>
+                        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-destructive" /><span className="text-muted-foreground">Kazne (oduzeto)</span></div>
+                      </div>
+                    </>
+                  )
+                )}
+
+                {/* By-date chart */}
+                {chartMode === "date" && (
+                  chartDataByDate.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
+                      <BarChart2 className="w-10 h-10 mb-3 opacity-20" />
+                      <p>Nema podataka za prikaz.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <ResponsiveContainer width="100%" height={Math.max(260, chartDataByDate.length * 52)}>
+                        <BarChart
+                          data={chartDataByDate}
+                          margin={{ top: 5, right: 20, left: 0, bottom: 8 }}
+                          barCategoryGap="30%"
+                          barGap={2}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                          <XAxis
+                            dataKey="displayDate"
+                            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))", fontWeight: 600 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                            tickFormatter={(v) => `${v}m`}
+                            axisLine={false}
+                            tickLine={false}
+                            width={36}
+                          />
+                          <Tooltip
+                            contentStyle={{ borderRadius: "12px", border: "2px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
+                            formatter={(v: number, name: string) => [
+                              `${v} min`,
+                              name === "earned" ? "Zarada" : "Oduzeto",
+                            ]}
+                            labelFormatter={(label) => `Datum: ${label}`}
+                          />
+                          <Legend
+                            formatter={(value) => value === "earned" ? "Zarada" : "Oduzeto"}
+                            wrapperStyle={{ fontSize: "12px", paddingTop: "12px" }}
+                          />
+                          <Bar dataKey="earned" name="earned" fill="hsl(var(--secondary))" fillOpacity={0.85} radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="lost" name="lost" fill="hsl(var(--destructive))" fillOpacity={0.75} radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </>
+                  )
                 )}
               </CardContent>
             </Card>

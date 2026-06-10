@@ -58,7 +58,7 @@ app.use(
   }),
 );
 
-const publicPaths = ["/auth/login", "/auth/logout", "/auth/register", "/auth/me", "/healthz", "/auth/admin-cleanup"];
+const publicPaths = ["/auth/login", "/auth/logout", "/auth/register", "/auth/me", "/healthz"];
 
 app.use("/api", (req: Request, res: Response, next: NextFunction) => {
   if (publicPaths.includes(req.path) || req.session.userId) return next();

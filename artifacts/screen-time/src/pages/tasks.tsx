@@ -191,7 +191,7 @@ export default function TasksManager() {
   const penalties = tasks?.filter((t) => t.category === "penalty") || [];
 
   const TaskIcon = ({ icon, category }: { icon?: string | null; category: string }) => {
-    if (!icon) return category === "reward" ? <span className="text-2xl">⭐</span> : <span className="text-2xl">⚠️</span>;
+    if (!icon) return category === "reward" ? <span className="text-2xl">✅</span> : <span className="text-2xl">❌</span>;
     if (icon.startsWith("data:") || icon.startsWith("http")) {
       return <img src={icon} alt="icon" className="w-8 h-8 object-cover rounded-lg" />;
     }

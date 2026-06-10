@@ -38,9 +38,9 @@ const COOLDOWN_MS = 10 * 60 * 1000;
 const RECOMMENDED_REWARDS = [
   { name: "Domaća zadaća", icon: "📚", minutes: 30 },
   { name: "Sređivanje sobe", icon: "🧹", minutes: 20 },
-  { name: "Umij se i operi zube", icon: "🪥", minutes: 10 },
-  { name: "Nameštaj krevet", icon: "🛏️", minutes: 10 },
-  { name: "Pomoć kod jela", icon: "🍽️", minutes: 15 },
+  { name: "Umij se i operi zube", icon: "💧", minutes: 10 },
+  { name: "Namjesti krevet", icon: "🛏️", minutes: 10 },
+  { name: "Pomoć kod kuhanja", icon: "🍽️", minutes: 15 },
   { name: "Čitanje knjige", icon: "📖", minutes: 20 },
   { name: "Sport ili igra vani", icon: "🏃", minutes: 30 },
 ];

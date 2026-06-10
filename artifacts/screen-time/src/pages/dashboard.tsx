@@ -38,59 +38,6 @@ const COOLDOWN_MS = 10 * 60 * 1000;
 const REWARD_GROUPS = ["Škola", "Higijena", "Kuća", "Sport", "Ponašanje"] as const;
 const PENALTY_GROUPS = ["Ekran", "Odgovornosti", "Ponašanje"] as const;
 
-const RECOMMENDED_REWARDS = [
-  { name: "Domaća zadaća", icon: "📚", minutes: 30 },
-  { name: "Čitanje knjige", icon: "📖", minutes: 20 },
-  { name: "Učenje za test", icon: "🎓", minutes: 40 },
-  { name: "Lektira", icon: "📗", minutes: 25 },
-  { name: "Pisanje", icon: "✏️", minutes: 20 },
-  { name: "Projekt", icon: "📐", minutes: 20 },
-  { name: "Sviranje instrumenta", icon: "🎵", minutes: 20 },
-  { name: "Ponavljanje", icon: "🔄", minutes: 20 },
-  { name: "Umij se i operi zube", icon: "💧", minutes: 10 },
-  { name: "Namjesti krevet", icon: "🛏️", minutes: 10 },
-  { name: "Obuci se sam/a", icon: "👕", minutes: 5 },
-  { name: "Tuš ili kupanje", icon: "🚿", minutes: 15 },
-  { name: "Uredi sobu", icon: "🧹", minutes: 20 },
-  { name: "Složi vlastitu odjeću", icon: "👗", minutes: 10 },
-  { name: "Pomoć kod kuhanja", icon: "🍽️", minutes: 15 },
-  { name: "Pospremiti suđe", icon: "🍴", minutes: 10 },
-  { name: "Iznijeti smeće", icon: "🗑️", minutes: 5 },
-  { name: "Usisavanje", icon: "🧹", minutes: 15 },
-  { name: "Zaliti cvijeće", icon: "🌱", minutes: 5 },
-  { name: "Hraniti kućnog ljubimca", icon: "🐾", minutes: 10 },
-  { name: "Pomoć s namirnicama", icon: "🛒", minutes: 15 },
-  { name: "Sport ili igra vani", icon: "🏃", minutes: 30 },
-  { name: "Trening", icon: "🏋️", minutes: 30 },
-  { name: "Vožnja bicikla", icon: "🚲", minutes: 25 },
-  { name: "Plivanje", icon: "🏊", minutes: 30 },
-  { name: "Trčanje", icon: "🏅", minutes: 20 },
-  { name: "Šetnja", icon: "🚶", minutes: 15 },
-  { name: "Briga o mlađem bratu/sestri", icon: "👶", minutes: 20 },
-  { name: "Lijepo ponašanje za stolom", icon: "😊", minutes: 10 },
-  { name: "Rano ustajanje bez buđenja", icon: "⏰", minutes: 10 },
-  { name: "Odlazak na spavanje na vrijeme", icon: "🌙", minutes: 10 },
-  { name: "Dan bez svađe", icon: "🤝", minutes: 30 },
-];
-
-const RECOMMENDED_PENALTIES = [
-  { name: "Previše ekrana", icon: "📱", minutes: 30 },
-  { name: "Gledanje bez dozvole", icon: "👀", minutes: 20 },
-  { name: "Igranje igrica bez dozvole", icon: "🎮", minutes: 25 },
-  { name: "Mobitel za stolom", icon: "📵", minutes: 15 },
-  { name: "Nenapisana domaća zadaća", icon: "📋", minutes: 20 },
-  { name: "Neuredna soba", icon: "🗂️", minutes: 15 },
-  { name: "Nezdravo jelo/piće", icon: "🍔", minutes: 10 },
-  { name: "Loša ocjena", icon: "📉", minutes: 30 },
-  { name: "Kasno lijeganje", icon: "🕐", minutes: 10 },
-  { name: "Kasno ustajanje", icon: "😴", minutes: 15 },
-  { name: "Loše ponašanje", icon: "😤", minutes: 15 },
-  { name: "Neposlušnost", icon: "🚫", minutes: 20 },
-  { name: "Svađa s bratom/sestrom", icon: "👊", minutes: 10 },
-  { name: "Laganje", icon: "🤥", minutes: 25 },
-  { name: "Vikanje", icon: "📢", minutes: 10 },
-  { name: "Grubost prema drugima", icon: "💢", minutes: 20 },
-];
 
 type Entry = {
   id: number;
@@ -386,52 +333,105 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Recommended tasks */}
+          {/* All tasks grouped */}
           <div className="space-y-6">
-            <div>
-              <h2 className="text-2xl font-display font-bold mb-1">Preporučeni zadaci i pravila</h2>
-              <p className="text-muted-foreground">Primjeri koje možeš dodati u <span className="font-semibold">Zadaci i pravila</span>.</p>
-            </div>
+            <h2 className="text-2xl font-display font-bold">Tvoji zadaci i pravila</h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Rewards */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 mb-1">
+              {/* Rewards grouped */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-secondary/20 text-secondary rounded-lg"><Plus className="w-4 h-4" /></div>
                   <h3 className="text-lg font-display font-bold">Nagrade</h3>
                 </div>
-                {RECOMMENDED_REWARDS.map((task) => (
-                  <div
-                    key={task.name}
-                    className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl leading-none">{task.icon}</span>
-                      <span className="font-semibold text-foreground">{task.name}</span>
+                {REWARD_GROUPS.map((group) => {
+                  const groupTasks = (tasks || []).filter((t) => t.minutes > 0 && t.taskGroup === group);
+                  if (groupTasks.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">{group}</p>
+                      <div className="space-y-2">
+                        {groupTasks.map((task) => (
+                          <div key={task.id} className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm">
+                            <div className="flex items-center gap-3">
+                              {task.icon
+                                ? task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                  ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                  : <span className="text-2xl leading-none">{task.icon}</span>
+                                : <span className="text-2xl">✅</span>}
+                              <span className="font-semibold text-foreground">{task.name}</span>
+                            </div>
+                            <Badge className="bg-secondary/20 text-secondary border-0 font-bold text-sm px-2.5">+{task.minutes} min</Badge>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <Badge className="bg-secondary/20 text-secondary border-0 font-bold text-sm px-2.5">+{task.minutes} min</Badge>
+                  );
+                })}
+                {(tasks || []).filter((t) => t.minutes > 0 && !t.taskGroup).length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">Ostalo</p>
+                    <div className="space-y-2">
+                      {(tasks || []).filter((t) => t.minutes > 0 && !t.taskGroup).map((task) => (
+                        <div key={task.id} className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm">
+                          <div className="flex items-center gap-3">
+                            {task.icon ? <span className="text-2xl leading-none">{task.icon}</span> : <span className="text-2xl">✅</span>}
+                            <span className="font-semibold text-foreground">{task.name}</span>
+                          </div>
+                          <Badge className="bg-secondary/20 text-secondary border-0 font-bold text-sm px-2.5">+{task.minutes} min</Badge>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
 
-              {/* Penalties */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 mb-1">
+              {/* Penalties grouped */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
                   <div className="p-1.5 bg-destructive/10 text-destructive rounded-lg"><Minus className="w-4 h-4" /></div>
                   <h3 className="text-lg font-display font-bold">Kazne</h3>
                 </div>
-                {RECOMMENDED_PENALTIES.map((task) => (
-                  <div
-                    key={task.name}
-                    className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl leading-none">{task.icon}</span>
-                      <span className="font-semibold text-foreground">{task.name}</span>
+                {PENALTY_GROUPS.map((group) => {
+                  const groupTasks = (tasks || []).filter((t) => t.minutes < 0 && t.taskGroup === group);
+                  if (groupTasks.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">{group}</p>
+                      <div className="space-y-2">
+                        {groupTasks.map((task) => (
+                          <div key={task.id} className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm">
+                            <div className="flex items-center gap-3">
+                              {task.icon
+                                ? task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                  ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                  : <span className="text-2xl leading-none">{task.icon}</span>
+                                : <span className="text-2xl">❌</span>}
+                              <span className="font-semibold text-foreground">{task.name}</span>
+                            </div>
+                            <Badge className="bg-destructive/20 text-destructive border-0 font-bold text-sm px-2.5">−{Math.abs(task.minutes)} min</Badge>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <Badge className="bg-destructive/20 text-destructive border-0 font-bold text-sm px-2.5">−{task.minutes} min</Badge>
+                  );
+                })}
+                {(tasks || []).filter((t) => t.minutes < 0 && !t.taskGroup).length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">Ostalo</p>
+                    <div className="space-y-2">
+                      {(tasks || []).filter((t) => t.minutes < 0 && !t.taskGroup).map((task) => (
+                        <div key={task.id} className="flex items-center justify-between p-3.5 bg-card border-2 border-transparent rounded-2xl shadow-sm">
+                          <div className="flex items-center gap-3">
+                            {task.icon ? <span className="text-2xl leading-none">{task.icon}</span> : <span className="text-2xl">❌</span>}
+                            <span className="font-semibold text-foreground">{task.name}</span>
+                          </div>
+                          <Badge className="bg-destructive/20 text-destructive border-0 font-bold text-sm px-2.5">−{Math.abs(task.minutes)} min</Badge>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
             </div>
 

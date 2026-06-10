@@ -20,6 +20,11 @@ export interface Task {
      * @nullable
      */
   icon?: string | null;
+  /**
+     * Display group/category for the task
+     * @nullable
+     */
+  taskGroup?: string | null;
   isActive: boolean;
   createdAt: Date;
 }

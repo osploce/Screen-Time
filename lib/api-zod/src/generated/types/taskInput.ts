@@ -14,4 +14,6 @@ export interface TaskInput {
   minutes: number;
   category: TaskInputCategory;
   icon?: string;
+  /** Display group/category for the task */
+  taskGroup?: string;
 }

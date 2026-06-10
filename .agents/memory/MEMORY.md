@@ -1,0 +1,2 @@
+- [Session table setup](session-table.md) — must be created manually via SQL after every DB reset; connect-pg-simple createTableIfMissing is disabled due to esbuild bundle issues
+- [taskGroup feature](taskgroup-feature.md) — tasks have optional taskGroup column; rewards use Škola/Higijena/Kuća/Sport/Ponašanje, penalties use Ekran/Odgovornosti/Ponašanje

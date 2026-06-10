@@ -27,13 +27,16 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Plus, Minus, Search, CheckCircle, Zap, History, Pencil, Trash2, UserPlus, User, Clock } from "lucide-react";
+import { Plus, Minus, Search, CheckCircle, History, Pencil, Trash2, UserPlus, User, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { AvatarPicker, AvatarDisplay } from "@/components/avatar-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
 const COOLDOWN_MS = 10 * 60 * 1000;
+
+const REWARD_GROUPS = ["Škola", "Higijena", "Kuća", "Sport", "Ponašanje"] as const;
+const PENALTY_GROUPS = ["Ekran", "Odgovornosti", "Ponašanje"] as const;
 
 const RECOMMENDED_REWARDS = [
   { name: "Domaća zadaća", icon: "📚", minutes: 30 },
@@ -43,7 +46,6 @@ const RECOMMENDED_REWARDS = [
   { name: "Pisanje", icon: "✏️", minutes: 20 },
   { name: "Projekt", icon: "📐", minutes: 20 },
   { name: "Sviranje instrumenta", icon: "🎵", minutes: 20 },
-  { name: "Sviranje", icon: "🎼", minutes: 15 },
   { name: "Ponavljanje", icon: "🔄", minutes: 20 },
   { name: "Umij se i operi zube", icon: "💧", minutes: 10 },
   { name: "Namjesti krevet", icon: "🛏️", minutes: 10 },
@@ -52,8 +54,9 @@ const RECOMMENDED_REWARDS = [
   { name: "Uredi sobu", icon: "🧹", minutes: 20 },
   { name: "Složi vlastitu odjeću", icon: "👗", minutes: 10 },
   { name: "Pomoć kod kuhanja", icon: "🍽️", minutes: 15 },
-  { name: "Poslagati suđe u perilicu", icon: "🍴", minutes: 10 },
+  { name: "Pospremiti suđe", icon: "🍴", minutes: 10 },
   { name: "Iznijeti smeće", icon: "🗑️", minutes: 5 },
+  { name: "Usisavanje", icon: "🧹", minutes: 15 },
   { name: "Zaliti cvijeće", icon: "🌱", minutes: 5 },
   { name: "Hraniti kućnog ljubimca", icon: "🐾", minutes: 10 },
   { name: "Pomoć s namirnicama", icon: "🛒", minutes: 15 },
@@ -75,18 +78,18 @@ const RECOMMENDED_PENALTIES = [
   { name: "Gledanje bez dozvole", icon: "👀", minutes: 20 },
   { name: "Igranje igrica bez dozvole", icon: "🎮", minutes: 25 },
   { name: "Mobitel za stolom", icon: "📵", minutes: 15 },
+  { name: "Nenapisana domaća zadaća", icon: "📋", minutes: 20 },
+  { name: "Neuredna soba", icon: "🗂️", minutes: 15 },
+  { name: "Nezdravo jelo/piće", icon: "🍔", minutes: 10 },
+  { name: "Loša ocjena", icon: "📉", minutes: 30 },
+  { name: "Kasno lijeganje", icon: "🕐", minutes: 10 },
+  { name: "Kasno ustajanje", icon: "😴", minutes: 15 },
   { name: "Loše ponašanje", icon: "😤", minutes: 15 },
   { name: "Neposlušnost", icon: "🚫", minutes: 20 },
   { name: "Svađa s bratom/sestrom", icon: "👊", minutes: 10 },
   { name: "Laganje", icon: "🤥", minutes: 25 },
   { name: "Vikanje", icon: "📢", minutes: 10 },
   { name: "Grubost prema drugima", icon: "💢", minutes: 20 },
-  { name: "Kasno lijeganje", icon: "🕐", minutes: 10 },
-  { name: "Zaboravilo domaću zadaću", icon: "📋", minutes: 20 },
-  { name: "Neuredna soba", icon: "🗂️", minutes: 15 },
-  { name: "Nije jelo zdravo", icon: "🥦", minutes: 10 },
-  { name: "Loša ocjena bez truda", icon: "📉", minutes: 30 },
-  { name: "Kasno ustajanje", icon: "😴", minutes: 15 },
 ];
 
 type Entry = {
@@ -432,10 +435,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/20 rounded-2xl text-sm text-muted-foreground">
-              <Zap className="w-5 h-5 text-primary flex-shrink-0" />
-              <span>Dodaj zadatke i pravila u sekciji <span className="font-bold text-foreground">Zadaci i pravila</span>, zatim postavi profil djeteta i počni pratiti ekransko vrijeme.</span>
-            </div>
           </div>
         </div>
 
@@ -554,29 +553,65 @@ export default function Dashboard() {
                     <CardContent className="p-6 text-center text-muted-foreground">Nema nagrada.</CardContent>
                   </Card>
                 ) : (
-                  <div className="grid gap-3">
-                    {rewards.map((task) => (
-                      <button
-                        key={task.id}
-                        disabled={createEntry.isPending || isCoolingDown}
-                        onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
-                        className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
-                          isCoolingDown
-                            ? "opacity-50 cursor-not-allowed"
-                            : "hover:bg-secondary/10 hover:border-secondary/30"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          {task.icon ? (
-                            task.icon.startsWith("data:") || task.icon.startsWith("http")
-                              ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
-                              : <span className="text-2xl leading-none">{task.icon}</span>
-                          ) : <CheckCircle className="w-6 h-6 text-secondary" />}
-                          <span className="font-bold text-foreground group-hover:text-secondary transition-colors">{task.name}</span>
+                  <div className="space-y-4">
+                    {REWARD_GROUPS.map((group) => {
+                      const groupTasks = rewards.filter((t) => t.taskGroup === group);
+                      if (groupTasks.length === 0) return null;
+                      return (
+                        <div key={group}>
+                          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2 pl-1">{group}</p>
+                          <div className="grid gap-2">
+                            {groupTasks.map((task) => (
+                              <button
+                                key={task.id}
+                                disabled={createEntry.isPending || isCoolingDown}
+                                onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
+                                className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                                  isCoolingDown ? "opacity-50 cursor-not-allowed" : "hover:bg-secondary/10 hover:border-secondary/30"
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  {task.icon ? (
+                                    task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                      ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                      : <span className="text-2xl leading-none">{task.icon}</span>
+                                  ) : <CheckCircle className="w-6 h-6 text-secondary" />}
+                                  <span className="font-bold text-foreground group-hover:text-secondary transition-colors">{task.name}</span>
+                                </div>
+                                <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 text-base px-3 py-1 font-bold">+{task.minutes}</Badge>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 text-base px-3 py-1 font-bold">+{task.minutes}</Badge>
-                      </button>
-                    ))}
+                      );
+                    })}
+                    {rewards.filter((t) => !t.taskGroup).length > 0 && (
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2 pl-1">Ostalo</p>
+                        <div className="grid gap-2">
+                          {rewards.filter((t) => !t.taskGroup).map((task) => (
+                            <button
+                              key={task.id}
+                              disabled={createEntry.isPending || isCoolingDown}
+                              onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
+                              className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                                isCoolingDown ? "opacity-50 cursor-not-allowed" : "hover:bg-secondary/10 hover:border-secondary/30"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                {task.icon ? (
+                                  task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                    ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                    : <span className="text-2xl leading-none">{task.icon}</span>
+                                ) : <CheckCircle className="w-6 h-6 text-secondary" />}
+                                <span className="font-bold text-foreground group-hover:text-secondary transition-colors">{task.name}</span>
+                              </div>
+                              <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 text-base px-3 py-1 font-bold">+{task.minutes}</Badge>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -591,29 +626,65 @@ export default function Dashboard() {
                     <CardContent className="p-6 text-center text-muted-foreground">Nema kazni.</CardContent>
                   </Card>
                 ) : (
-                  <div className="grid gap-3">
-                    {penalties.map((task) => (
-                      <button
-                        key={task.id}
-                        disabled={createEntry.isPending || isCoolingDown}
-                        onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
-                        className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
-                          isCoolingDown
-                            ? "opacity-50 cursor-not-allowed"
-                            : "hover:bg-destructive/10 hover:border-destructive/30"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          {task.icon ? (
-                            task.icon.startsWith("data:") || task.icon.startsWith("http")
-                              ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
-                              : <span className="text-2xl leading-none">{task.icon}</span>
-                          ) : <Minus className="w-6 h-6 text-destructive" />}
-                          <span className="font-bold text-foreground group-hover:text-destructive transition-colors">{task.name}</span>
+                  <div className="space-y-4">
+                    {PENALTY_GROUPS.map((group) => {
+                      const groupTasks = penalties.filter((t) => t.taskGroup === group);
+                      if (groupTasks.length === 0) return null;
+                      return (
+                        <div key={group}>
+                          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2 pl-1">{group}</p>
+                          <div className="grid gap-2">
+                            {groupTasks.map((task) => (
+                              <button
+                                key={task.id}
+                                disabled={createEntry.isPending || isCoolingDown}
+                                onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
+                                className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                                  isCoolingDown ? "opacity-50 cursor-not-allowed" : "hover:bg-destructive/10 hover:border-destructive/30"
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  {task.icon ? (
+                                    task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                      ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                      : <span className="text-2xl leading-none">{task.icon}</span>
+                                  ) : <Minus className="w-6 h-6 text-destructive" />}
+                                  <span className="font-bold text-foreground group-hover:text-destructive transition-colors">{task.name}</span>
+                                </div>
+                                <Badge variant="destructive" className="text-base px-3 py-1 font-bold bg-destructive/20 text-destructive hover:bg-destructive/30">{task.minutes}</Badge>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <Badge variant="destructive" className="text-base px-3 py-1 font-bold bg-destructive/20 text-destructive hover:bg-destructive/30">{task.minutes}</Badge>
-                      </button>
-                    ))}
+                      );
+                    })}
+                    {penalties.filter((t) => !t.taskGroup).length > 0 && (
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2 pl-1">Ostalo</p>
+                        <div className="grid gap-2">
+                          {penalties.filter((t) => !t.taskGroup).map((task) => (
+                            <button
+                              key={task.id}
+                              disabled={createEntry.isPending || isCoolingDown}
+                              onClick={() => handleApplyTask(task.id, task.name, task.minutes)}
+                              className={`group flex items-center justify-between p-4 bg-card border-2 border-transparent rounded-2xl transition-all text-left shadow-sm active:scale-[0.98] ${
+                                isCoolingDown ? "opacity-50 cursor-not-allowed" : "hover:bg-destructive/10 hover:border-destructive/30"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                {task.icon ? (
+                                  task.icon.startsWith("data:") || task.icon.startsWith("http")
+                                    ? <img src={task.icon} alt="" className="w-7 h-7 rounded-lg object-cover" />
+                                    : <span className="text-2xl leading-none">{task.icon}</span>
+                                ) : <Minus className="w-6 h-6 text-destructive" />}
+                                <span className="font-bold text-foreground group-hover:text-destructive transition-colors">{task.name}</span>
+                              </div>
+                              <Badge variant="destructive" className="text-base px-3 py-1 font-bold bg-destructive/20 text-destructive hover:bg-destructive/30">{task.minutes}</Badge>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

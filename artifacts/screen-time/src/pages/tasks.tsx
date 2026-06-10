@@ -25,6 +25,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
+const REWARD_GROUPS = ["Škola", "Higijena", "Kuća", "Sport", "Ponašanje"] as const;
+const PENALTY_GROUPS = ["Ekran", "Odgovornosti", "Ponašanje"] as const;
+const ALL_GROUPS = ["Škola", "Higijena", "Kuća", "Sport", "Ekran", "Odgovornosti", "Ponašanje"] as const;
+
 const taskSchema = z.object({
   name: z.string().min(2, "Naziv mora imati najmanje 2 slova"),
   minutes: z.coerce
@@ -33,6 +37,7 @@ const taskSchema = z.object({
     .max(1000),
   category: z.enum(["reward", "penalty"]),
   icon: z.string().optional(),
+  taskGroup: z.string().optional(),
 });
 
 export default function TasksManager() {
@@ -116,13 +121,13 @@ export default function TasksManager() {
 
   const form = useForm<z.infer<typeof taskSchema>>({
     resolver: zodResolver(taskSchema),
-    defaultValues: { name: "", minutes: 15, category: "reward", icon: "" },
+    defaultValues: { name: "", minutes: 15, category: "reward", icon: "", taskGroup: "" },
   });
 
   const onSubmit = (values: z.infer<typeof taskSchema>) => {
     const actualMinutes =
       values.category === "penalty" ? -Math.abs(values.minutes) : Math.abs(values.minutes);
-    const payload = { ...values, minutes: actualMinutes };
+    const payload = { ...values, minutes: actualMinutes, taskGroup: values.taskGroup || undefined };
 
     if (editingTask) {
       updateTask.mutate(
@@ -131,7 +136,7 @@ export default function TasksManager() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
             setEditingTask(null);
-            form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
+            form.reset({ name: "", minutes: 15, category: "reward", icon: "", taskGroup: "" });
             setIsCreateOpen(false);
             toast({ title: "Pravilo ažurirano" });
           },
@@ -147,7 +152,7 @@ export default function TasksManager() {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
             setIsCreateOpen(false);
-            form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
+            form.reset({ name: "", minutes: 15, category: "reward", icon: "", taskGroup: "" });
             toast({ title: "Pravilo dodano" });
           },
           onError: () => {
@@ -178,11 +183,13 @@ export default function TasksManager() {
     minutes: number;
     category: string;
     icon?: string | null;
+    taskGroup?: string | null;
   }) => {
     form.setValue("name", task.name);
     form.setValue("minutes", Math.abs(task.minutes));
     form.setValue("category", task.category as "reward" | "penalty");
     form.setValue("icon", task.icon ?? "");
+    form.setValue("taskGroup", task.taskGroup ?? "");
     setEditingTask(task.id);
     setIsCreateOpen(true);
   };
@@ -299,7 +306,7 @@ export default function TasksManager() {
               setIsCreateOpen(open);
               if (!open) {
                 setEditingTask(null);
-                form.reset({ name: "", minutes: 15, category: "reward", icon: "" });
+                form.reset({ name: "", minutes: 15, category: "reward", icon: "", taskGroup: "" });
               }
             }}
           >
@@ -390,6 +397,33 @@ export default function TasksManager() {
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="taskGroup"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-bold text-base">Kategorija (opcionalno)</FormLabel>
+                      <Select
+                        onValueChange={(v) => field.onChange(v === "__none__" ? "" : v)}
+                        value={field.value || "__none__"}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="h-12 rounded-xl text-base">
+                            <SelectValue placeholder="Bez kategorije" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="__none__">Bez kategorije</SelectItem>
+                          {(form.watch("category") === "reward" ? REWARD_GROUPS : PENALTY_GROUPS).map((g) => (
+                            <SelectItem key={g} value={g}>{g}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <Button
                   type="submit"
                   className="w-full h-12 rounded-xl font-bold text-lg"
@@ -422,103 +456,130 @@ export default function TasksManager() {
             <h2 className="text-2xl font-display font-bold text-secondary flex items-center gap-2">
               <CheckCircle className="w-6 h-6" /> Nagrade
             </h2>
-            <div className="space-y-3">
-              {rewards.length === 0 ? (
-                <p className="text-muted-foreground">Još nema nagrada.</p>
-              ) : (
-                rewards.map((task) => (
-                  <Card
-                    key={task.id}
-                    className="rounded-2xl border-2 hover:border-secondary/30 transition-colors shadow-sm"
-                  >
-                    <div className="p-4 flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center overflow-hidden">
-                          <TaskIcon icon={task.icon} category="reward" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-lg">{task.name}</h3>
-                          <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 font-bold border-0 mt-1">
-                            +{task.minutes} min
-                          </Badge>
-                        </div>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-primary rounded-xl"
-                          onClick={() => openEdit(task)}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive rounded-xl"
-                          onClick={() => setDeleteTarget({ id: task.id, name: task.name })}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+            {rewards.length === 0 ? (
+              <p className="text-muted-foreground">Još nema nagrada.</p>
+            ) : (
+              <div className="space-y-6">
+                {REWARD_GROUPS.map((group) => {
+                  const groupTasks = rewards.filter((t) => t.taskGroup === group);
+                  if (groupTasks.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">{group}</p>
+                      <div className="space-y-3">
+                        {groupTasks.map((task) => (
+                          <Card key={task.id} className="rounded-2xl border-2 hover:border-secondary/30 transition-colors shadow-sm">
+                            <div className="p-4 flex items-center justify-between">
+                              <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center overflow-hidden">
+                                  <TaskIcon icon={task.icon} category="reward" />
+                                </div>
+                                <div>
+                                  <h3 className="font-bold text-lg">{task.name}</h3>
+                                  <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 font-bold border-0 mt-1">+{task.minutes} min</Badge>
+                                </div>
+                              </div>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary rounded-xl" onClick={() => openEdit(task)}><Pencil className="w-4 h-4" /></Button>
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive rounded-xl" onClick={() => setDeleteTarget({ id: task.id, name: task.name })}><Trash2 className="w-4 h-4" /></Button>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
                       </div>
                     </div>
-                  </Card>
-                ))
-              )}
-            </div>
+                  );
+                })}
+                {rewards.filter((t) => !t.taskGroup).length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">Ostalo</p>
+                    <div className="space-y-3">
+                      {rewards.filter((t) => !t.taskGroup).map((task) => (
+                        <Card key={task.id} className="rounded-2xl border-2 hover:border-secondary/30 transition-colors shadow-sm">
+                          <div className="p-4 flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center overflow-hidden"><TaskIcon icon={task.icon} category="reward" /></div>
+                              <div>
+                                <h3 className="font-bold text-lg">{task.name}</h3>
+                                <Badge className="bg-secondary/20 text-secondary hover:bg-secondary/30 font-bold border-0 mt-1">+{task.minutes} min</Badge>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary rounded-xl" onClick={() => openEdit(task)}><Pencil className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive rounded-xl" onClick={() => setDeleteTarget({ id: task.id, name: task.name })}><Trash2 className="w-4 h-4" /></Button>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-4">
             <h2 className="text-2xl font-display font-bold text-destructive flex items-center gap-2">
               <Minus className="w-6 h-6" /> Kazne
             </h2>
-            <div className="space-y-3">
-              {penalties.length === 0 ? (
-                <p className="text-muted-foreground">Još nema kazni.</p>
-              ) : (
-                penalties.map((task) => (
-                  <Card
-                    key={task.id}
-                    className="rounded-2xl border-2 hover:border-destructive/30 transition-colors shadow-sm"
-                  >
-                    <div className="p-4 flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center overflow-hidden">
-                          <TaskIcon icon={task.icon} category="penalty" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-lg">{task.name}</h3>
-                          <Badge
-                            variant="destructive"
-                            className="bg-destructive/20 text-destructive hover:bg-destructive/30 font-bold border-0 mt-1"
-                          >
-                            {task.minutes} min
-                          </Badge>
-                        </div>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-primary rounded-xl"
-                          onClick={() => openEdit(task)}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive rounded-xl"
-                          onClick={() => setDeleteTarget({ id: task.id, name: task.name })}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+            {penalties.length === 0 ? (
+              <p className="text-muted-foreground">Još nema kazni.</p>
+            ) : (
+              <div className="space-y-6">
+                {PENALTY_GROUPS.map((group) => {
+                  const groupTasks = penalties.filter((t) => t.taskGroup === group);
+                  if (groupTasks.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">{group}</p>
+                      <div className="space-y-3">
+                        {groupTasks.map((task) => (
+                          <Card key={task.id} className="rounded-2xl border-2 hover:border-destructive/30 transition-colors shadow-sm">
+                            <div className="p-4 flex items-center justify-between">
+                              <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center overflow-hidden"><TaskIcon icon={task.icon} category="penalty" /></div>
+                                <div>
+                                  <h3 className="font-bold text-lg">{task.name}</h3>
+                                  <Badge variant="destructive" className="bg-destructive/20 text-destructive hover:bg-destructive/30 font-bold border-0 mt-1">{task.minutes} min</Badge>
+                                </div>
+                              </div>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary rounded-xl" onClick={() => openEdit(task)}><Pencil className="w-4 h-4" /></Button>
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive rounded-xl" onClick={() => setDeleteTarget({ id: task.id, name: task.name })}><Trash2 className="w-4 h-4" /></Button>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
                       </div>
                     </div>
-                  </Card>
-                ))
-              )}
-            </div>
+                  );
+                })}
+                {penalties.filter((t) => !t.taskGroup).length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/60 mb-2">Ostalo</p>
+                    <div className="space-y-3">
+                      {penalties.filter((t) => !t.taskGroup).map((task) => (
+                        <Card key={task.id} className="rounded-2xl border-2 hover:border-destructive/30 transition-colors shadow-sm">
+                          <div className="p-4 flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center overflow-hidden"><TaskIcon icon={task.icon} category="penalty" /></div>
+                              <div>
+                                <h3 className="font-bold text-lg">{task.name}</h3>
+                                <Badge variant="destructive" className="bg-destructive/20 text-destructive hover:bg-destructive/30 font-bold border-0 mt-1">{task.minutes} min</Badge>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary rounded-xl" onClick={() => openEdit(task)}><Pencil className="w-4 h-4" /></Button>
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive rounded-xl" onClick={() => setDeleteTarget({ id: task.id, name: task.name })}><Trash2 className="w-4 h-4" /></Button>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -45,7 +45,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
-    store: new PgSession({ pool: pgPool, tableName: "session", createTableIfMissing: true }),
+    store: new PgSession({ pool: pgPool, tableName: "session", createTableIfMissing: false }),
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,

@@ -414,6 +414,9 @@ components:
         icon:
           type: ["string", "null"]
           description: Emoji icon for the task
+        taskGroup:
+          type: ["string", "null"]
+          description: Display group/category for the task
         isActive:
           type: boolean
         createdAt:
@@ -436,6 +439,9 @@ components:
           enum: [reward, penalty]
         icon:
           type: string
+        taskGroup:
+          type: string
+          description: Display group/category for the task
 
     TaskUpdate:
       type: object
@@ -451,6 +457,8 @@ components:
           type: string
           enum: [reward, penalty]
         icon:
+          type: string
+        taskGroup:
           type: string
         isActive:
           type: boolean

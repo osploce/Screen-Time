@@ -14,5 +14,6 @@ export interface TaskUpdate {
   minutes?: number;
   category?: TaskUpdateCategory;
   icon?: string;
+  taskGroup?: string;
   isActive?: boolean;
 }

@@ -132,6 +132,7 @@ export const ListTasksResponseItem = zod.object({
   "minutes": zod.number().describe('Positive = earn time, negative = lose time'),
   "category": zod.enum(['reward', 'penalty']),
   "icon": zod.string().nullish().describe('Emoji icon for the task'),
+  "taskGroup": zod.string().nullish().describe('Display group\/category for the task'),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date()
 })
@@ -149,7 +150,8 @@ export const CreateTaskBody = zod.object({
   "description": zod.string().optional(),
   "minutes": zod.number(),
   "category": zod.enum(['reward', 'penalty']),
-  "icon": zod.string().optional()
+  "icon": zod.string().optional(),
+  "taskGroup": zod.string().optional().describe('Display group\/category for the task')
 })
 
 
@@ -167,6 +169,7 @@ export const GetTaskResponse = zod.object({
   "minutes": zod.number().describe('Positive = earn time, negative = lose time'),
   "category": zod.enum(['reward', 'penalty']),
   "icon": zod.string().nullish().describe('Emoji icon for the task'),
+  "taskGroup": zod.string().nullish().describe('Display group\/category for the task'),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date()
 })
@@ -188,6 +191,7 @@ export const UpdateTaskBody = zod.object({
   "minutes": zod.number().optional(),
   "category": zod.enum(['reward', 'penalty']).optional(),
   "icon": zod.string().optional(),
+  "taskGroup": zod.string().optional(),
   "isActive": zod.boolean().optional()
 })
 
@@ -198,6 +202,7 @@ export const UpdateTaskResponse = zod.object({
   "minutes": zod.number().describe('Positive = earn time, negative = lose time'),
   "category": zod.enum(['reward', 'penalty']),
   "icon": zod.string().nullish().describe('Emoji icon for the task'),
+  "taskGroup": zod.string().nullish().describe('Display group\/category for the task'),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date()
 })

@@ -61,6 +61,11 @@ export interface Task {
      * @nullable
      */
   icon?: string | null;
+  /**
+     * Display group/category for the task
+     * @nullable
+     */
+  taskGroup?: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -80,6 +85,8 @@ export interface TaskInput {
   minutes: number;
   category: TaskInputCategory;
   icon?: string;
+  /** Display group/category for the task */
+  taskGroup?: string;
 }
 
 export type TaskUpdateCategory = typeof TaskUpdateCategory[keyof typeof TaskUpdateCategory];
@@ -97,6 +104,7 @@ export interface TaskUpdate {
   minutes?: number;
   category?: TaskUpdateCategory;
   icon?: string;
+  taskGroup?: string;
   isActive?: boolean;
 }
 

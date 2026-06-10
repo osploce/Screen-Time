@@ -11,6 +11,7 @@ export const tasksTable = pgTable("tasks", {
   minutes: integer("minutes").notNull(),
   category: text("category").notNull().default("reward"),
   icon: text("icon"),
+  taskGroup: text("task_group"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
